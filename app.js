@@ -61,10 +61,14 @@ function chooseFriendFilter(name) {
 function initializeGradeButtons(id) {
   const select = $(id);
   const group = select.parentElement.querySelector('.grade-options');
+  const shortGrade = {'':'全','仙品':'仙','華品':'華','珍品':'珍','普通':'普','普品':'普','凡品':'凡','ungraded':'未'};
   for (const option of select.options) {
-    const button = make('button', option.textContent === '普通' ? '普品' : option.textContent);
+    const fullLabel = option.textContent === '普通' ? '普品' : option.textContent;
+    const button = make('button', shortGrade[option.value] || fullLabel);
     button.type = 'button';
     button.dataset.grade = option.value;
+    button.setAttribute('aria-label', fullLabel);
+    button.title = fullLabel;
     button.onclick = () => {
       select.value = option.value;
       select.dispatchEvent(new Event('change'));
@@ -120,6 +124,9 @@ function show(next) {
   }
   $('catalog').hidden = view !== 'catalog';
   $('editor').hidden = view !== 'editor';
+  $('stock-dialog').hidden = view !== 'stock';
+  $('stock-open').setAttribute('aria-pressed', String(view === 'stock'));
+  document.body.dataset.activeView = view;
   document.dispatchEvent(new Event('flower-catalog-updated'));
 }
 function flowerMatches(name, term) {

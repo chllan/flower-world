@@ -13,6 +13,16 @@
   const editCandidates = $('stock-edit-candidates');
   const publishCorrections = $('stock-publish-corrections');
   const publishStatus = $('stock-publish-status');
+  const exportCorrections = $('stock-export-corrections');
+  const importCorrections = $('stock-import-corrections');
+  const correctionsFile = $('stock-corrections-file');
+  const submitCorrections = $('stock-submit-corrections');
+  const publicEndpoint = typeof FLOWER_PUBLIC_CORRECTIONS_URL === 'string'
+    && /^https:\/\//.test(FLOWER_PUBLIC_CORRECTIONS_URL)
+      ? FLOWER_PUBLIC_CORRECTIONS_URL.replace(/\/+$/, '') + '/corrections' : '';
+  let decodedPublicCorrections=[];
+  let publicLoad=null;
+  let publicSubmitting=false;
   const rowSamples = new WeakMap();
   const correctionKey = 'flower-stock-corrections-v1';
   let corrections;
@@ -30,23 +40,25 @@
   }
   document.addEventListener('flower-collection-updated', () => {
     refreshCompareFriends();
-    if (dialog.open && rows.children.length) showMatches();
+    if (!dialog.hidden && rows.children.length) showMatches();
   });
 
   open.onclick = () => {
+    show('stock');
     refreshCompareFriends();
-    dialog.showModal();
     if (rows.children.length) showMatches();
+    if (publicEndpoint) loadPublicCorrections();
+    dialog.scrollIntoView({behavior:'smooth', block:'start'});
   };
-  compareFriend.onchange = () => showMatches();
+  compareFriend.onchange = () => {
+    closeEditor();
+    showMatches();
+  };
 
-  dialog.addEventListener('close', () => {
-    revision++;
-    if (files.disabled) files.value='';
-    files.disabled = false;
-    $('stock-add').disabled=false;
-    compareFriend.disabled=!rows.children.length;
-  });
+  function closeEditor() {
+    editor.hidden = true;
+    editingRows = [];
+  }
 
   function addRow(tile, {candidates=[], confirmed='', provisional='', sample} = {}, destination=rows) {
     const row = make('div', undefined, 'stock-row');
@@ -84,6 +96,7 @@
   rows.addEventListener('input', () => showMatches());
 
   function editMatch(name, thumbnail, sourceRows) {
+    if (files.disabled) return;
     editingRows=sourceRows;
     editName.value=name;
     editName.setCustomValidity('');
@@ -103,7 +116,9 @@
       : rowSamples.has(sourceRows[0])
         ? '儲存後會加入待發布修正。管理員發布後，其他裝置也能沿用。'
         : '這裡只編輯本次比對的結果。';
-    editor.showModal();
+    editor.hidden=false;
+    editor.scrollIntoView({behavior:'smooth',block:'start'});
+    editName.focus({preventScroll:true});
     editName.select();
   }
 
@@ -124,18 +139,20 @@
     for (const row of editingRows) row.querySelector('input').value=name;
     const sample=editingRows.length===1 ? rowSamples.get(editingRows[0]) : undefined;
     if (sample) rememberCorrection(name,sample);
-    editor.close();
+    closeEditor();
     const message=!compareFriend.value || flowers.get(name).owners.has(compareFriend.value)
       ? '花名已更正為「'+name+'」。'
       : '已更正為「'+name+'」。這位好友的花冊沒有這朵花，因此已移出結果。';
     showMatches(message+(sample ? ' 已加入待發布修正。' : ''));
+    if (!dialog.hidden) results.scrollIntoView({behavior:'smooth',block:'nearest'});
   };
   $('stock-edit-remove').onclick = () => {
     for (const row of editingRows) row.remove();
-    editor.close();
+    closeEditor();
     showMatches('已從這次比對移除。');
+    if (!dialog.hidden) results.scrollIntoView({behavior:'smooth',block:'nearest'});
   };
-  $('stock-edit-cancel').onclick = () => editor.close();
+  $('stock-edit-cancel').onclick = () => closeEditor();
 
   function crop(source, x, y, w, h, scale = 1) {
     const canvas = make('canvas');
@@ -208,6 +225,30 @@
     corrections ??= readCorrections();
     publishCorrections.hidden=!adminToken || !corrections.length;
     publishCorrections.textContent='發布辨識修正（'+corrections.length+'）';
+    exportCorrections.disabled=!corrections.length;
+    exportCorrections.textContent='匯出修正檔'+(corrections.length ? '（'+corrections.length+'）' : '');
+    importCorrections.hidden=!adminToken;
+    submitCorrections.hidden=!publicEndpoint;
+    submitCorrections.disabled=!corrections.length || publicSubmitting;
+    submitCorrections.textContent=publicSubmitting?'正在上傳…':'上傳辨識修正'+(corrections.length?'（'+corrections.length+'）':'');
+    $('stock-contribution-hint').textContent=publicEndpoint
+      ? '所有人都可上傳倉庫辨識修正；不會更動圖鑑名稱或好友資料。'
+      : '公開同步尚未設定。更正後可先匯出修正檔，交給管理員發布。';
+    $('stock-corrections-list').hidden=!corrections.length;
+    $('stock-corrections-items').replaceChildren(...corrections.map(entry=>{
+      const item=make('li');
+      const label=make('span',entry[0]+(entry[1]?' · '+(entry[1]==='普通'?'普品':entry[1]):''));
+      const remove=make('button','移除');
+      remove.type='button';
+      remove.onclick=()=>{
+        if (publicSubmitting || publishCorrections.disabled) return;
+        corrections=corrections.filter(value=>value!==entry);
+        persistCorrections();
+        updateCorrectionButton();
+      };
+      item.append(label,remove);
+      return item;
+    }));
   }
 
   function rememberCorrection(name, {grade,colors}) {
@@ -220,8 +261,125 @@
 
   document.addEventListener('flower-admin-updated', updateCorrectionButton);
   updateCorrectionButton();
+
+  function correctionFeedback(message) {
+    publishStatus.hidden=false;
+    publishStatus.textContent=message;
+  }
+
+  function decodePublicEntries(payload) {
+    if (payload?.version!==1 || !Array.isArray(payload.corrections) || payload.corrections.length>500) {
+      throw new Error('公開辨識資料格式不正確。');
+    }
+    return payload.corrections.filter(entry=>Array.isArray(entry) && entry.length===3 &&
+      typeof entry[0]==='string' && entry[0].length<=80 && flowers.has(canonical(entry[0])) &&
+      (entry[1]==='' || flowerGradeOrder.has(entry[1])) &&
+      typeof entry[2]==='string' && /^[A-Za-z0-9+/]{512}$/.test(entry[2]))
+      .map(([name,grade,sample])=>[canonical(name),grade,atob(sample)]);
+  }
+  function loadPublicCorrections(force=false) {
+    if (!publicEndpoint) return Promise.resolve();
+    if (publicLoad && !force) return publicLoad;
+    publicLoad=(async()=>{
+      try {
+        await initialSharedLoad;
+        const response=await fetch(publicEndpoint,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+        if (!response.ok) throw new Error();
+        decodedPublicCorrections=decodePublicEntries(await response.json());
+      } catch { /* The bundled and administrator corrections remain available. */ }
+    })().finally(()=>{publicLoad=null;});
+    return publicLoad;
+  }
+  submitCorrections.onclick=async()=>{
+    if (!publicEndpoint || !corrections.length || publicSubmitting || publishCorrections.disabled) return;
+    publicSubmitting=true;
+    const pending=[...corrections];
+    let uploaded=0, conflicts=0;
+    updateCorrectionButton();
+    try {
+      for (let start=0;start<pending.length;start+=20) {
+        const batch=pending.slice(start,start+20);
+        const response=await fetch(publicEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:1,corrections:encodeCorrections(batch)}),signal:AbortSignal.timeout(20000)});
+        const body=await response.json();
+        if (!response.ok) throw new Error(body.error||'公開修正上傳失敗。');
+        if (!Array.isArray(body.accepted) || !Array.isArray(body.conflicts) || [...body.accepted,...body.conflicts].some(i=>!Number.isInteger(i)||i<0||i>=batch.length) ||
+            new Set([...body.accepted,...body.conflicts]).size!==batch.length) throw new Error('提交回應不完整，請稍後再試。');
+        const sent=new Set(body.accepted.map(index=>batch[index]));
+        corrections=corrections.filter(entry=>!sent.has(entry));
+        uploaded+=sent.size;
+        conflicts+=body.conflicts.length;
+        persistCorrections();
+      }
+      correctionFeedback('已同步 '+uploaded+' 筆辨識修正。'+(conflicts?' '+conflicts+' 筆與已上傳的結果不同，仍保留於本機，可交給管理員確認。':''));
+    } catch(error) {
+      correctionFeedback((uploaded?'已完成 '+uploaded+' 筆，其餘保留。':'')+(error.message||'公開修正上傳失敗，請稍後再試。'));
+    } finally {
+      publicSubmitting=false;
+      updateCorrectionButton();
+      await loadPublicCorrections(true);
+    }
+  };
+
+  // Visitors can share validated color-sample corrections without exposing a write credential.
+  // No screenshot, friend list, or administrator token is included in this file.
+  exportCorrections.onclick = () => {
+    if (!corrections?.length) return;
+    const data=JSON.stringify({format:'flower-world-stock-corrections',version:1,corrections:encodeCorrections(corrections)});
+    const blob=new Blob([data],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const link=make('a');
+    link.href=url;
+    link.download='flower-world-辨識修正-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    correctionFeedback('修正檔已準備下載，請從下載項目分享給管理員。');
+  };
+
+  importCorrections.onclick = () => {
+    if (adminToken && !publicSubmitting && !publishCorrections.disabled) correctionsFile.click();
+  };
+  correctionsFile.onchange = async () => {
+    const file=correctionsFile.files[0];
+    correctionsFile.value='';
+    if (!file || !adminToken) return;
+    try {
+      if (file.size>150000) throw new Error('修正檔過大。');
+      const data=JSON.parse(await file.text());
+      if (!adminToken) return;
+      if (data?.format!=='flower-world-stock-corrections' || data.version!==1 ||
+          !Array.isArray(data.corrections) || !data.corrections.length ||
+          data.corrections.length>120) throw new Error('修正檔格式不正確。');
+      const incoming=data.corrections.map(entry=>{
+        if (!Array.isArray(entry) || entry.length!==3 ||
+            typeof entry[0]!=='string' || !entry[0].trim() || entry[0].length>80 ||
+            !(entry[1]==='' || flowerGradeOrder.has(entry[1])) ||
+            typeof entry[2]!=='string' || !/^[A-Za-z0-9+/]{512}$/.test(entry[2])) {
+          throw new Error('修正資料格式不正確，未匯入。');
+        }
+        const name=canonical(entry[0]);
+        if (!flowers.has(name)) throw new Error('圖鑑沒有「'+entry[0]+'」，未匯入。');
+        return [name,entry[1],atob(entry[2])];
+      });
+      const unique=[];
+      for (const entry of incoming) {
+        const rest=distinctCorrections(unique,[entry]);
+        unique.splice(0,unique.length,entry,...rest);
+      }
+      const combined=[...unique,...distinctCorrections(corrections,unique)];
+      if (combined.length>120) throw new Error('待發布修正超過 120 筆，請先發布目前修正，再匯入此檔。');
+      corrections=combined;
+      persistCorrections();
+      updateCorrectionButton();
+      correctionFeedback('已匯入 '+unique.length+' 筆修正至待發布清單，請確認後發布。');
+    } catch(error) {
+      correctionFeedback(error.message || '修正檔匯入失敗。');
+    }
+  };
+
   publishCorrections.onclick = async () => {
-    if (!adminToken || publishCorrections.disabled || !corrections.length) return;
+    if (!adminToken || publishCorrections.disabled || publicSubmitting || !corrections.length) return;
     const pending=[...corrections];
     const published=new Set(pending);
     publishCorrections.disabled=true;
@@ -251,7 +409,7 @@
       loadedSharedCorrections=sharedData.stockCorrections;
       decodedSharedCorrections=loadedSharedCorrections.map(([name,rank,data]) => [name,rank,atob(data)]);
     }
-    return closestCorrection(corrections,grade,colors) || closestCorrection(decodedSharedCorrections,grade,colors);
+    return closestCorrection(corrections,grade,colors) || closestCorrection(decodedSharedCorrections,grade,colors) || closestCorrection(decodedPublicCorrections,grade,colors);
   }
 
   function closestCorrection(entries, grade, colors) {
@@ -489,6 +647,7 @@
   files.onchange = async () => {
     const batch=[...files.files];
     if (!batch.length) return;
+    closeEditor();
     const current=++revision;
     files.disabled=compareFriend.disabled=true;
     const add=$('stock-add');
@@ -508,6 +667,7 @@
       }).catch(error => {references=null;throw error;});
       const refs=await references;
       await initialSharedLoad;
+      await loadPublicCorrections();
       const staged=document.createDocumentFragment();
       const failures=[];
       let scanned=0;
@@ -529,7 +689,7 @@
       if (scanned) {
         rows.replaceChildren(staged);
         showMatches();
-        dialog.scrollTop=0;
+        // Recognition may finish while a different tab is active; do not jump away.
       }
       const completed=scanned ? '已讀取 '+scanned+' 張、'+rows.children.length+' 格。' : '這批截圖未能讀取。';
       status.textContent=completed+(failures.length ? ' 未讀取：'+failures.join('、')+'。' : '');

@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#f7f5ed">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>花花小世界｜好友花種圖鑑</title>
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=flower-world-1"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=compact-garden-3"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
-<script defer src="./stock-check.js?v=22"></script>
+<script defer src="./public-corrections-config.js?v=1"></script>
+<script defer src="./stock-check.js?v=compact-garden-3"></script>
 <script defer src="./garden-ui.js?v=1"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
@@ -93,7 +94,18 @@ nav[aria-label="花冊功能"] button{min-width:0;min-height:44px}
 #admin-panel{box-sizing:border-box;text-align:left;max-height:90dvh;overflow:auto}
 #admin-panel .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #admin-panel button[hidden],#admin-panel label[hidden],#admin-panel form[hidden]{display:none}
-#stock-dialog{width:min(680px,calc(100% - 24px));max-height:90dvh;overflow:auto;text-align:left}
+#stock-dialog{width:100%;max-width:760px;margin:19px auto 0;scroll-margin-top:12px;text-align:left}
+#stock-dialog .stock-page-title{font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;color:#384d3c;font-size:1.48rem;letter-spacing:.045em;margin:0 0 12px}
+#stock-dialog .stock-card{background:#fffefa;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 7px 24px #424c3209}
+#stock-dialog .stock-help{color:#718070;font-size:.82rem;margin:8px 0 12px}
+#stock-dialog #stock-status{font-size:.85rem;color:#536b51}
+#stock-dialog #stock-friend-bar{border-radius:12px;background:#fffefa;margin:12px 0 8px;padding:10px 0}
+#stock-edit-dialog{scroll-margin-top:88px;margin:12px 0;padding:15px;background:#f2f5eb;border:1px solid #cbd9c4;border-radius:14px}
+#stock-edit-dialog h3{font-size:1.1rem;color:#415d3e;margin:0 0 12px}
+#stock-dialog .stock-card>.actions{margin-top:12px}
+#stock-dialog #stock-edit-form label+label{margin-top:8px}
+body[data-active-view="stock"] .intro{display:none}
+@media(max-width:620px){#stock-dialog .stock-card{padding:12px}#stock-dialog .stock-page-title{font-size:1.35rem}}
 #stock-friend-bar{position:sticky;top:0;z-index:2;display:grid;gap:4px;background:#fff;padding:8px 0}
 #stock-results:not(:empty){margin:12px 0 20px;padding:12px;border:1px solid #dce4db;border-radius:12px;background:#f5f8f3}
 #stock-results h3{margin:0 0 8px}
@@ -113,7 +125,7 @@ nav[aria-label="花冊功能"] button{min-width:0;min-height:44px}
 #stock-results .stock-confirmed{grid-template-columns:repeat(3,minmax(0,1fr))}
 #stock-results .stock-confirmed li{display:grid;justify-items:center;align-content:start;text-align:center;gap:4px;min-width:0}
 #stock-results .stock-confirmed .stock-match-edit{font-size:.8rem}
-#stock-edit-dialog{text-align:left;max-height:90dvh;overflow:auto}
+#stock-edit-dialog{text-align:left}
 #stock-edit-dialog img{width:72px;margin:0 0 12px}
 #stock-edit-dialog img[hidden]{display:none}
 #stock-edit-dialog .actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -122,30 +134,27 @@ nav[aria-label="花冊功能"] button{min-width:0;min-height:44px}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=1">
+<link rel="stylesheet" href="./garden-theme.css?v=compact-garden-3">
 </head>
 <body>
 <header class="top">
   <div class="wrap brand">
-    <div class="brand-lockup"><span class="mark" aria-hidden="true">✿</span><span>好友花種圖鑑</span></div>
-    <button type="button" id="garden-tools-toggle" aria-controls="garden-tools" aria-expanded="true">管理與工具 <span aria-hidden="true">⌄</span></button>
+    <div class="brand-lockup"><span class="mark" aria-hidden="true"><span class="logo-petal"></span><span class="logo-petal"></span><span class="logo-petal"></span><span class="logo-petal"></span><span class="logo-petal"></span><span class="logo-center"></span><span class="logo-leaf"></span></span><h1>花花小世界</h1></div>
+    <button type="button" id="garden-tools-toggle" aria-controls="garden-tools" aria-expanded="false">管理與工具 <span aria-hidden="true">⌄</span></button>
   </div>
 </header>
 <main class="wrap">
   <section class="intro" aria-label="花庫總覽">
-    <div class="garden-cover">
-      <div class="cover-content"><h1>花花小世界</h1></div>
-    </div>
     <div class="stats" id="flower-stats" aria-busy="true"><div><strong id="flower-count">—</strong><span>圖鑑花種</span></div><div><strong id="friend-count">—</strong><span>位好友</span></div></div>
     <div class="grade-totals" aria-label="各品級花種數量">
-      <button type="button" data-summary-grade="仙品"><span>仙品</span><strong>—</strong></button>
-      <button type="button" data-summary-grade="華品"><span>華品</span><strong>—</strong></button>
-      <button type="button" data-summary-grade="珍品"><span>珍品</span><strong>—</strong></button>
-      <button type="button" data-summary-grade="普通"><span>普品</span><strong>—</strong></button>
-      <button type="button" data-summary-grade="凡品"><span>凡品</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="仙品" aria-label="仙品"><span>仙</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="華品" aria-label="華品"><span>華</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="珍品" aria-label="珍品"><span>珍</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="普通" aria-label="普品"><span>普</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="凡品" aria-label="凡品"><span>凡</span><strong>—</strong></button>
     </div>
   </section>
-  <div class="flower-toolbar" id="garden-tools">
+  <div class="flower-toolbar" id="garden-tools" hidden>
     <nav aria-label="花冊功能">
       <button type="button" data-view="catalog" aria-current="page">花種收藏</button>
       <button type="button" id="export-backup"><span class="toolbar-full-label">匯出好友備份</span><span class="toolbar-short-label">匯出備份</span></button>
@@ -270,11 +279,53 @@ nav[aria-label="花冊功能"] button{min-width:0;min-height:44px}
       </div>
     </form>
   </template>
+<section id="stock-dialog" class="page stock-page" aria-labelledby="stock-title" hidden>
+  <h2 id="stock-title" class="stock-page-title">比對倉庫截圖</h2>
+  <div class="stock-card">
+  <label>上傳倉庫「鮮花」截圖（可多選） <input id="stock-file" type="file" accept="image/*" multiple></label>
+  <p class="stock-help">多張截圖會合併比對。請讓花朵格子完整入鏡，點「核對」可確認或更正暫判花名。</p>
+  <p id="stock-status" role="status"></p>
+  <div class="stock-contribution">
+    <h3>辨識修正</h3>
+    <div class="actions">
+      <button id="stock-submit-corrections" type="button" hidden disabled>上傳辨識修正</button>
+      <button id="stock-export-corrections" type="button" disabled>匯出修正檔</button>
+      <button id="stock-import-corrections" type="button" hidden>匯入修正檔</button>
+      <input id="stock-corrections-file" type="file" accept=".json,application/json" hidden>
+      <button id="stock-publish-corrections" type="button" hidden>發布辨識修正</button>
+    </div>
+    <p id="stock-contribution-hint">公開同步尚未設定。更正後可先匯出修正檔，交給管理員發布。</p>
+    <details id="stock-corrections-list" hidden><summary>待上傳的花名</summary><ul id="stock-corrections-items"></ul></details>
+    <p id="stock-publish-status" role="status" hidden></p>
+  </div>
+  <label id="stock-friend-bar">比對好友
+    <select id="stock-friend" disabled><option value="">選擇一位好友</option></select>
+  </label>
+  <section id="stock-edit-dialog" aria-labelledby="stock-edit-title" hidden>
+  <h3 id="stock-edit-title">編輯比對花名</h3>
+  <img id="stock-edit-image" alt="倉庫花朵小圖" hidden>
+  <form id="stock-edit-form">
+    <label>相似的花 <select id="stock-edit-candidates"></select></label>
+    <label>花名 <input id="stock-edit-name" list="stock-edit-names" required></label>
+    <datalist id="stock-edit-names"></datalist>
+    <p id="stock-edit-note"></p>
+    <div class="actions">
+      <button type="submit">儲存花名</button>
+      <button id="stock-edit-remove" type="button">從比對移除</button>
+      <button id="stock-edit-cancel" type="button">取消</button>
+    </div>
+  </form>
+</section>
+  <section id="stock-results" aria-live="polite"></section>
+  <div id="stock-rows"></div>
+  <div class="actions"><button id="stock-add" type="button">手動補一筆</button></div>
+  </div>
+</section>
 </main>
 <nav class="garden-bottom" aria-label="快速功能">
   <button type="button" data-query="flower" aria-pressed="true"><span class="nav-icon search-symbol" aria-hidden="true"></span><span>搜花名</span></button>
   <button type="button" data-query="friend" aria-pressed="false"><span class="nav-icon people-symbol" aria-hidden="true"></span><span>找好友</span></button>
-  <button id="stock-open" type="button" aria-haspopup="dialog"><span class="nav-icon stock-symbol" aria-hidden="true"></span><span>比對倉庫</span></button>
+  <button id="stock-open" type="button" aria-controls="stock-dialog" aria-pressed="false"><span class="nav-icon stock-symbol" aria-hidden="true"></span><span>比對倉庫</span></button>
 </nav>
 <dialog id="admin-panel" class="flower-card-dialog" aria-labelledby="admin-panel-title">
   <h2 id="admin-panel-title">管理員登入</h2>
@@ -295,36 +346,6 @@ nav[aria-label="花冊功能"] button{min-width:0;min-height:44px}
     <button id="admin-close" type="button">關閉</button>
   </div>
   <p id="shared-admin-status" role="status"></p>
-</dialog>
-<dialog id="stock-dialog" class="flower-card-dialog" aria-labelledby="stock-title">
-  <form method="dialog"><button type="submit">關閉</button></form>
-  <h2 id="stock-title">比對倉庫截圖</h2>
-  <label>上傳倉庫「鮮花」截圖（可多選） <input id="stock-file" type="file" accept="image/*" multiple></label>
-  <p>多張截圖會合併比對。請讓花朵格子完整入鏡，點「核對」可確認或更正暫判花名。</p>
-  <p id="stock-status" role="status"></p>
-  <button id="stock-publish-corrections" type="button" hidden>發布辨識修正</button>
-  <p id="stock-publish-status" role="status" hidden></p>
-  <label id="stock-friend-bar">比對好友
-    <select id="stock-friend" disabled><option value="">選擇一位好友</option></select>
-  </label>
-  <section id="stock-results" aria-live="polite"></section>
-  <div id="stock-rows"></div>
-  <div class="actions"><button id="stock-add" type="button">手動補一筆</button></div>
-</dialog>
-<dialog id="stock-edit-dialog" class="flower-card-dialog" aria-labelledby="stock-edit-title">
-  <h2 id="stock-edit-title">編輯比對花名</h2>
-  <img id="stock-edit-image" alt="倉庫花朵小圖" hidden>
-  <form id="stock-edit-form">
-    <label>相似的花 <select id="stock-edit-candidates"></select></label>
-    <label>花名 <input id="stock-edit-name" list="stock-edit-names" required></label>
-    <datalist id="stock-edit-names"></datalist>
-    <p id="stock-edit-note"></p>
-    <div class="actions">
-      <button type="submit">儲存花名</button>
-      <button id="stock-edit-remove" type="button">從比對移除</button>
-      <button id="stock-edit-cancel" type="button">取消</button>
-    </div>
-  </form>
 </dialog>
 </body>
 </html>
