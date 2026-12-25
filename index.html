@@ -6,7 +6,10 @@
 <meta name="theme-color" content="#f7f5ed">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>花花小世界｜好友花種圖鑑</title>
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=tidy-queue-3"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=account-abbr-4"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=inline-review-1"></script>
@@ -135,7 +138,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=tidy-queue-3">
+<link rel="stylesheet" href="./garden-theme.css?v=typography-5">
 </head>
 <body>
 <header class="top">
@@ -222,7 +225,7 @@ body[data-active-view="stock"] .intro{display:none}
       <p class="friend-update-help">貼上 LINE 複製的留言，再勾選對應的遊戲帳號。每則留言可以同時更新多個帳號。</p>
       <label for="manual">留言或花名</label>
       <textarea id="manual" rows="3" placeholder="直接貼上，例如：華彩樂旋 玉紫雪割草"></textarea>
-      <p class="friend-update-help">留言不需要固定格式。若留言本身寫了遊戲暱稱，也能不勾選帳號，直接比對。</p>
+      <p class="friend-update-help">留言不需要固定格式。若留言本身寫了遊戲暱稱或常用簡稱，可以直接比對，不必再勾選。</p>
       <div class="account-picker" id="batch-account-picker">
         <label>搜尋遊戲帳號<input id="batch-account-search" type="search" placeholder="輸入部分暱稱或數字…" autocomplete="off"></label>
         <div id="batch-account-results" class="account-results"></div>
@@ -233,7 +236,20 @@ body[data-active-view="stock"] .intro{display:none}
       </div>
       <div class="batch-entry-actions"><button type="submit" class="primary" id="review-button">加入待更新清單</button><button id="jump-review" type="button" hidden>查看清單（<span id="batch-queue-count">0</span>）</button></div>
       <p id="progress" role="status"></p>
+      <button id="batch-remember-alias" class="review-text-button" type="button" hidden>記住簡稱</button>
     </form>
+    <details id="account-alias-panel" class="friend-update-card account-alias-panel">
+      <summary>帳號簡稱設定 <span id="account-alias-count"></span></summary>
+      <p class="friend-update-help">設定好友自己常用的簡稱，可對應一個或多個遊戲帳號。只儲存在目前裝置。</p>
+      <label>留言中的簡稱<input id="account-alias-name" maxlength="60" placeholder="例如：嵐、八千" autocomplete="off"></label>
+      <div class="account-picker" id="alias-account-picker">
+        <label>搜尋對應的遊戲帳號<input id="alias-account-search" type="search" placeholder="輸入部分暱稱…" autocomplete="off"></label>
+        <div id="alias-account-results" class="account-results"></div><div id="alias-account-recent" class="account-recent"></div>
+        <div class="account-picked-title"><strong>已選帳號 <span id="alias-account-count">0</span></strong><button id="alias-account-clear" type="button" hidden>清空</button></div><div id="alias-account-selected" class="account-chips"></div>
+      </div>
+      <button id="account-alias-save" type="button" class="primary">儲存簡稱對照</button><p id="account-alias-status" role="status"></p>
+      <div id="account-alias-list"></div>
+    </details>
     <section id="review" class="friend-update-card" hidden>
       <div class="review-heading"><h3>待更新清單</h3><button type="button" id="back" class="review-text-button">繼續貼留言</button></div>
       <p id="target" class="visually-hidden" role="status"></p>

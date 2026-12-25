@@ -354,52 +354,170 @@ function createAccountPicker(prefix,onChange=()=>{}) {
   document.addEventListener('flower-collection-updated',()=>{render();onChange();});
   render();
   return {names:()=>[...selected],render,remember,clear,
+    suggest(term){searchField.value=term;render();},
+    setNames(names){selected.clear();names.filter(name=>friends.includes(name)).forEach(name=>selected.add(name));searchField.value='';render();onChange();},
     remove(name){selected.delete(name);render();onChange();},
     setDisabled(value){disabled=value;render();}};
+}
+// Explicit, user-managed shortcuts are local to this browser. They are game
+// account names in the copied comment, not LINE sender display names.
+const accountAliasKey='flower-account-shortcuts:v1:'+location.pathname.replace(/index\.html$/,'');
+function readAccountAliases(){
+  try{
+    const data=JSON.parse(localStorage.getItem(accountAliasKey)||'[]');
+    return Array.isArray(data)?data.filter(item=>item&&typeof item.alias==='string'&&Array.isArray(item.accounts)&&item.accounts.every(name=>typeof name==='string')):[];
+  }catch{return [];}
+}
+function saveAccountAlias(alias,accounts){
+  alias=exact(alias);accounts=[...new Set(accounts)];
+  if(!alias||alias.length>60||!accounts.length||accounts.some(name=>!friends.includes(name)))throw Error('請輸入簡稱並選擇有效的帳號。');
+  if(friends.some(name=>key(name)===key(alias)))throw Error('這個簡稱已是好友的完整暱稱，請改用其他名稱。');
+  const previous=readAccountAliases().filter(item=>key(item.alias)!==key(alias));
+  localStorage.setItem(accountAliasKey,JSON.stringify([...previous,{alias,accounts}]));
+}
+function resolveAccountToken(raw){
+  const token=key(raw);
+  if(!token)return null;
+  const exactNames=friends.filter(name=>key(name)===token);
+  if(exactNames.length===1)return {kind:'exact',accounts:exactNames,term:raw};
+  if(exactNames.length>1)return {kind:'ambiguous',accounts:exactNames,term:raw};
+  const alias=readAccountAliases().find(item=>key(item.alias)===token);
+  if(alias){
+    if(!alias.accounts.length||alias.accounts.some(name=>!friends.includes(name)))return {kind:'stale',accounts:alias.accounts.filter(name=>friends.includes(name)),term:alias.alias};
+    return {kind:'alias',accounts:alias.accounts,term:alias.alias};
+  }
+  // Only a clear token in account position qualifies for automatic partial matching.
+  // Avoid interpreting ordinary update words, numbers/timestamps or long phrases as names.
+  if(token.length>24||! /^[\p{L}\p{N}\p{M}._-]+$/u.test(token)||
+    /^(我|有|是|花|新增|更新|好友|帳號|花名|謝謝|感謝|拿到|獲得|已經|還有|新花|的)$/.test(token))return null;
+  const matches=friends.filter(name=>key(name).includes(token));
+  return matches.length===1?{kind:'partial',accounts:matches,term:raw}:matches.length>1?{kind:'ambiguous',accounts:matches,term:raw}:null;
 }
 function parseComments(text, defaultFriend = '', manualAccounts = []) {
   const flowerTokens = new Map([...flowers.keys()].map(name => [key(name),name]));
   for (const old of sharedData.flowerRenames.keys()) flowerTokens.set(key(old),flowerAlias(old));
-  const friendTokens = new Map((manualAccounts.length?manualAccounts:friends).map(name => [key(name),name]));
+  const friendTokens = new Map(friends.map(name => [key(name),name]));
   const result=[];
+  const signature=accounts=>JSON.stringify([...new Set(accounts)].sort());
+  const same=(a,b)=>signature(a)===signature(b);
   for (const block of text.trim().split(/\n[\t ]*\n+/u)) {
     if (!block.trim()) continue;
-    const lines=block.split(/\n/u).map(line=>line.trim()).filter(Boolean).map(source=>{
+    const sourceLines=block.split(/\n/u).map(line=>line.trim()).filter(Boolean);
+    const lines=sourceLines.map((source,lineIndex)=>{
       let compact='',offset=0;const offsets=[];
       for(const char of source){
         const chunk=key(char);
         for(let i=0;i<chunk.length;i++)offsets.push({start:offset,end:offset+char.length});
         compact+=chunk;offset+=char.length;
       }
-      const flowerHits=scanKnown(compact,flowerTokens);
-      // Never mistake a nickname embedded inside a recognized flower for a reporter.
-      const masked=compact.split('');
-      for (const hit of flowerHits) for(let i=hit.start;i<hit.end;i++) masked[i]=' ';
-      const friendHits=scanKnown(masked.join(''),friendTokens);
-      const owners=[...new Set(friendHits.map(t=>t.name))];
-      for (const hit of friendHits) for(let i=hit.start;i<hit.end;i++) masked[i]=' ';
+      const flowerHits=scanKnown(compact,flowerTokens),masked=compact.split('');
+      for(const hit of flowerHits)for(let i=hit.start;i<hit.end;i++)masked[i]=' ';
+      // Look for an explicit leading nickname before the first detected flower.
+      // Space/colon/line break and words such as "更新" are accepted, not required.
+      const before=flowerHits.length?source.slice(0,offsets[flowerHits[0].start]?.start??0):source;
+      const prefix=before.replace(/^\s*(?:幫|替|給|好友|帳號|暱稱|遊戲名稱|遊戲名)[\s：:]*/u,'');
+      const shift=before.length-prefix.length;
+      let candidate='',candidateStart=shift;
+      const connector=prefix.match(/^(.*?)\s*(?:更新了?|新增了?|報上|補上|拿到|獲得|擁有|的花|有了)[\s：:]*/u);
+      if(connector&&connector[1].trim())candidate=connector[1].trim();
+      else if(flowerHits.length&&prefix.trim())candidate=prefix.trim().replace(/[\s、，,；;：:。！？!?（）()「」【】]+$/u,'');
+      else{
+        const separated=prefix.match(/^([^\s、，,；;：:。！？!?（）()「」【】]+)[\s、，,；;：:。！？!?（）()「」【】]+\S/u);
+        if(separated)candidate=separated[1];
+        else if(lineIndex<sourceLines.length-1)candidate=prefix.trim().replace(/[：:]$/u,'');
+      }
+      // An exact full name (or explicitly saved shortcut) at the start wins
+      // over stripping words such as "好友" from a nickname.
+      const directRegion=(before.match(/^(.*?)\s*(?:更新了?|新增了?|報上|補上|拿到|獲得|擁有|的花|有了)[\s：:]*/u)?.[1]||before).trim().replace(/[\s、，,；;：:。！？!?（）()「」【】]+$/u,'');
+      const directMatch=directRegion?resolveAccountToken(directRegion):null;
+      let detected=candidate?resolveAccountToken(candidate):null;
+      let markerShift=shift;
+      if(directMatch&&(directMatch.kind==='exact'||directMatch.kind==='alias'||directMatch.kind==='stale')){
+        candidate=directRegion;detected=directMatch;candidateStart=source.indexOf(candidate);markerShift=0;
+      }
+      // A multi-word prefix can include one account plus unrelated text; try
+      // its first explicit token without ever searching inside a flower name.
+      if(!detected&&candidate){
+        const first=candidate.split(/[\s、，,；;：:。！？!?（）()「」【】]+/u)[0];
+        if(first&&first!==candidate){const match=resolveAccountToken(first);if(match){candidate=first;detected=match;}}
+      }
+      let trailingStart=-1;
+      if(!detected&&flowerHits.length){
+        const afterIndex=offsets[flowerHits[flowerHits.length-1].end-1]?.end??source.length;
+        const tail=source.slice(afterIndex);
+        // Also accept a clearly separated account shorthand after the flowers,
+        // for example "華彩樂旋（嵐厚）". Do not scan through arbitrary text.
+        if(/^[\s、，,；;：:（(「【]|^(?:給|帳號|好友)/u.test(tail)){
+          const tailName=tail.trim().replace(/^[\s、，,；;：:（(「【]+/u,'').replace(/^(?:給|帳號|好友)[\s：:]*/u,'').replace(/[\s、，,；;：:。！？!?）)」】]+$/u,'');
+          if(tailName&&!/[\s、，,；;：:。！？!?（）()「」【】]/u.test(tailName)){
+            const match=resolveAccountToken(tailName);
+            if(match){detected=match;candidate=tailName;trailingStart=source.indexOf(tailName,afterIndex);markerShift=0;}
+          }
+        }
+      }
+      const hits=[];
+      if(detected){
+        candidateStart=trailingStart>=0?trailingStart:source.indexOf(candidate,markerShift);
+        const candidateEnd=candidateStart+candidate.length;
+        for(let i=0;i<offsets.length;i++)if(offsets[i].start>=candidateStart&&offsets[i].end<=candidateEnd)masked[i]=' ';
+        // A leading language marker is not a flower name.
+        for(let i=0;i<offsets.length;i++)if(offsets[i].end<=markerShift)masked[i]=' ';
+        if(trailingStart>=0){
+          const lastFlowerEnd=flowerHits[flowerHits.length-1].end;
+          for(let i=lastFlowerEnd;i<offsets.length;i++)if(offsets[i].end<=candidateStart)masked[i]=' ';
+        }
+        const updateConnector=source.slice(candidateEnd).match(/^\s*(?:更新了?|新增了?|報上|補上|拿到|獲得|擁有|的花|有了)[\s：:]*/u);
+        if(updateConnector){
+          const connectorEnd=candidateEnd+updateConnector[0].length;
+          for(let i=0;i<offsets.length;i++)if(offsets[i].start>=candidateEnd&&offsets[i].end<=connectorEnd)masked[i]=' ';
+        }
+        hits.push(detected);
+      }
+      // Match explicit complete nicknames elsewhere, after removing known
+      // flower names and the resolved leading token. Never infer abbreviations there.
+      for(const hit of scanKnown(masked.join(''),friendTokens)){
+        const overlapsLeading=detected&&offsets[hit.start]?.start>=candidateStart&&offsets[hit.start]?.start<candidateStart+candidate.length;
+        const start=offsets[hit.start]?.start,end=offsets[hit.end-1]?.end;
+        const delim=/[\s、，,；;：:。！？!?（）()「」【】]/u;
+        const left=hit.start===0||masked[hit.start-1]===' '||delim.test(source[start-1]||'');
+        const right=hit.end===compact.length||masked[hit.end]===' '||delim.test(source[end]||'')||/^(更新|新增|報上|補上|拿到|獲得|擁有)/u.test(source.slice(end));
+        if(overlapsLeading||!left||!right)continue;
+        hits.push({kind:'exact',term:hit.name,accounts:[hit.name]});
+        for(let i=hit.start;i<hit.end;i++)masked[i]=' ';
+      }
+      const ambiguous=hits.find(hit=>hit.kind==='ambiguous'||hit.kind==='stale');
+      const valid=hits.filter(hit=>hit.kind!=='ambiguous'&&hit.kind!=='stale');
+      const sets=[...new Map(valid.map(hit=>[signature(hit.accounts),hit.accounts])).values()];
+      const accounts=sets.length===1&&!ambiguous?sets[0]:[];
+      const issue=ambiguous||(sets.length>1?{kind:'ambiguous',accounts:[...new Set(sets.flat())],term:valid.map(hit=>hit.term).join('、')}:null);
+      const abbreviation=detected&&(detected.kind==='partial'||detected.kind==='ambiguous'||detected.kind==='alias')?detected:null;
       const leftover=[...masked.join('').matchAll(/[^\s、，,；;：:。！？!?（）()「」【】]+/gu)].flatMap(match=>{
         const start=offsets[match.index],end=offsets[match.index+match[0].length-1];
         return start&&end?source.slice(start.start,end.end).split(/[\s、，,；;：:。！？!?（）()「」【】]+/u):[];
       }).filter(Boolean)
-        .filter(word=>!/^([0-9]+(小時|分鐘|天)前|謝謝|感謝|新增|更新|還有|擁有|有|我|是|花名|已經|拿到|獲得|再加|新花)$/u.test(word));
-      return {source,flowerHits,owners,leftover};
+        .filter(word=>!/^([0-9]+(小時|分鐘|天)前|謝謝|感謝|新增|更新|還有|擁有|有|我|是|花名|已經|拿到|獲得|再加|新花|的)$/u.test(word));
+      const candidateHint=!detected&&candidate&&!hits.length&&candidate.length<=60?candidate:'';
+      return {source,flowerHits,accounts,issue,abbreviation,leftover,candidateHint};
     });
-    const blockOwners=[...new Set(lines.flatMap(line=>line.owners))];
-    let header='';
-    for (const line of lines) {
-      const {source,flowerHits,owners,leftover}=line;
-      if (!flowerHits.length && owners.length===1 && !leftover.length) {header=owners[0];continue;}
-      const assigned=owners.length===1?owners[0]:owners.length>1?'':header || defaultFriend || (blockOwners.length===1?blockOwners[0]:'');
-      if (owners.length>1 || (owners.length===1 && header && owners[0]!==header)) header='';
-      if (flowerHits.length) {
-        for(const flower of [...new Set(flowerHits.map(hit=>hit.name))]) result.push({friend:assigned,flower,source});
-        // Preserve unknown leftover text, including new flowers in the same comment.
-        for(const residue of leftover)result.push({friend:assigned,flower:'',source:'未比對：'+residue,suggestion:residue});
-      } else {
-        // Keep unrecognized text visible rather than inventing a new flower.
-        for(const residue of leftover)result.push({friend:assigned,flower:'',source,suggestion:residue});
+    const blockSets=[...new Map(lines.filter(line=>line.accounts.length).map(line=>[signature(line.accounts),line.accounts])).values()];
+    const blockIssue=lines.find(line=>line.issue)?.issue;
+    // Track a header across the following flower-only lines.
+    let header=[],headerIssue=null,headerAbbr=null;
+    for(const line of lines){
+      const {source,flowerHits,accounts,issue,abbreviation,leftover,candidateHint}=line;
+      if(!flowerHits.length&&!leftover.length&&(accounts.length||issue)){
+        header=accounts;headerIssue=issue;headerAbbr=abbreviation;continue;
       }
+      const activeIssue=issue||(!accounts.length?headerIssue||blockIssue:null);
+      const assigned=accounts.length?accounts:activeIssue?[]:header.length?header:defaultFriend?[defaultFriend]:blockSets.length===1?blockSets[0]:[];
+      const abbr=abbreviation||(!accounts.length?headerAbbr:null);
+      if(issue){header=[];headerIssue=issue;headerAbbr=abbreviation;}
+      else if(accounts.length&&(!header.length||!same(header,accounts))){header=[];headerIssue=null;headerAbbr=null;}
+      const owners=assigned.length?assigned:[''];
+      const entries=[];
+      for(const flower of [...new Set(flowerHits.map(hit=>hit.name))])entries.push({flower,source});
+      for(const residue of leftover)entries.push({flower:'',source:flowerHits.length?'未比對：'+residue:source,suggestion:residue});
+      for(const friend of owners)for(const entry of entries)result.push({...entry,friend,issue:activeIssue,abbreviation:abbr,candidateHint});
     }
   }
   return result;
@@ -685,6 +803,38 @@ async function editFriend(edit) {
   }
 }
 const batchPicker=createAccountPicker('batch-account');let batchGroup=0;
+const aliasPicker=createAccountPicker('alias-account');
+let rememberAlias=null;
+function renderAliasList(){
+  const entries=readAccountAliases().sort((a,b)=>byFriendName(a.alias,b.alias));
+  $('account-alias-count').textContent=entries.length?'（'+entries.length+'）':'';
+  $('account-alias-list').replaceChildren(...entries.map(entry=>{
+    const row=make('div',undefined,'account-alias-row'),info=make('div');
+    info.append(make('strong',entry.alias),make('small',entry.accounts.join('、')));
+    if(entry.accounts.some(name=>!friends.includes(name)))info.append(make('small','含已更名或移除的帳號，請重新設定。','friend-update-help'));
+    const edit=make('button','編輯','review-text-button');edit.type='button';
+    edit.onclick=()=>{$('account-alias-name').value=entry.alias;aliasPicker.setNames(entry.accounts);$('account-alias-name').focus();};
+    const remove=make('button','移除','review-text-button review-remove-button');remove.type='button';
+    remove.onclick=()=>{if(confirm('確定移除簡稱「'+entry.alias+'」的對照？')){try{localStorage.setItem(accountAliasKey,JSON.stringify(readAccountAliases().filter(item=>key(item.alias)!==key(entry.alias))));renderAliasList();}catch{$('account-alias-status').textContent='此裝置無法儲存設定。';}}};
+    row.append(info,edit,remove);return row;
+  }));
+}
+$('account-alias-save').onclick=()=>{
+  const alias=$('account-alias-name').value,accounts=aliasPicker.names();
+  try{saveAccountAlias(alias,accounts);$('account-alias-status').textContent='已儲存簡稱「'+alias.trim()+'」。';$('account-alias-name').value='';aliasPicker.clear();renderAliasList();}
+  catch(error){$('account-alias-status').textContent=error.message||'無法儲存簡稱。';}
+};
+$('batch-remember-alias').onclick=()=>{
+  if(!rememberAlias)return;
+  if(rememberAlias.setup){
+    $('account-alias-panel').open=true;$('account-alias-name').value=rememberAlias.term;aliasPicker.setNames(batchPicker.names());
+    $('account-alias-panel').scrollIntoView({block:'start',behavior:'smooth'});$('account-alias-name').focus();return;
+  }
+  try{saveAccountAlias(rememberAlias.term,rememberAlias.accounts);$('progress').textContent='已記住「'+rememberAlias.term+'」＝ '+rememberAlias.accounts.join('、')+'。';rememberAlias=null;$('batch-remember-alias').hidden=true;renderAliasList();}
+  catch(error){$('progress').textContent=error.message;}
+};
+document.addEventListener('flower-collection-updated',renderAliasList);renderAliasList();
+
 $('create-empty-friend').onclick=async()=>{
   const name=exact($('new-friend').value);
   if(!adminToken||saving||friendSelect.value)return;
@@ -702,16 +852,36 @@ $('entry').onsubmit = event => {
   if(!raw.trim()){$('progress').textContent='請先貼上這一則留言。';return;}
   const selected=batchPicker.names();
   const parsed=parseComments(raw,'',selected);
+  rememberAlias=null;$('batch-remember-alias').hidden=true;
   if(!parsed.length){$('progress').textContent='沒有找到花名，請檢查留言內容或手動補上。';return;}
   if(!selected.length&&parsed.some(item=>!item.friend)){
-    $('progress').textContent='留言沒有明確的遊戲暱稱，請先搜尋並勾選對應帳號。';$('batch-account-search').focus();return;
+    const issue=parsed.find(item=>item.issue)?.issue;
+    if(issue){
+      $('progress').textContent=issue.kind==='stale'?'簡稱「'+issue.term+'」的帳號已變更，請重新選擇。':'簡稱「'+issue.term+'」可能對應：'+issue.accounts.join('、')+'。請勾選正確帳號。';
+      if(issue.kind!=='stale'&&!issue.term.includes('、'))batchPicker.suggest(issue.term);
+    }else{
+      $('progress').textContent='留言沒有明確的遊戲暱稱，請先搜尋並勾選對應帳號。';
+      const hint=parsed.find(item=>item.candidateHint)?.candidateHint;
+      if(hint){rememberAlias={term:hint,setup:true};$('batch-remember-alias').textContent='如果「'+hint+'」是帳號簡稱，設定對照';$('batch-remember-alias').hidden=false;}
+    }
+    $('batch-account-search').focus();return;
   }
+  const recognized=[...new Set(parsed.map(item=>item.friend).filter(Boolean))];
+  if(selected.length&&recognized.length&&recognized.some(name=>!selected.includes(name))&&
+     !confirm('留言辨識到 '+recognized.join('、')+'，目前勾選 '+selected.join('、')+'。確定套用至你勾選的帳號？'))return;
   let entries=selected.length?selected.flatMap(friend=>parsed.map(item=>({...item,friend}))):parsed;
   // Deduplicate within this comment only; all prior staged entries are preserved.
   const seen=new Set();entries=entries.filter(item=>{
     const id=JSON.stringify([item.friend,item.flower||'',item.flower?'':item.suggestion||item.source]);
     if(seen.has(id))return false;seen.add(id);return true;
   });
+  const shortcut=parsed.map(item=>item.abbreviation).filter(Boolean);
+  const shortcutTerms=[...new Set(shortcut.map(item=>key(item.term)))];
+  if(selected.length&&shortcutTerms.length===1&&shortcut[0].kind!=='alias'&&!friends.some(name=>key(name)===key(shortcut[0].term))){
+    rememberAlias={term:shortcut[0].term,accounts:selected};
+    $('batch-remember-alias').textContent='記住「'+rememberAlias.term+'」為這組帳號';
+    $('batch-remember-alias').hidden=false;
+  }
   const group=String(++batchGroup);
   for(const item of entries)addRow(item.flower,item.friend,item.flower?'' :item.source,item.suggestion,group);
   batchPicker.remember(selected.length?selected:[...new Set(entries.map(item=>item.friend))]);

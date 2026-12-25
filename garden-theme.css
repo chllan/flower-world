@@ -353,3 +353,72 @@ body[data-active-view="editor"] .intro,body[data-active-view="report"] .intro{di
 .review-edit-dialog .actions{display:flex;gap:8px;justify-content:flex-end}
 .review-edit-dialog #review-edit-source:empty,.review-edit-dialog #review-edit-message:empty{display:none}
 @media(max-width:480px){.review-stats{gap:5px}.review-stat span{font-size:.73rem}.review-stat{min-height:63px}.review-account-group summary{padding:9px 12px}.review-pending-section{padding:8px 10px}.review-pending-content{min-width:110px}.review-pending-actions{gap:0}.review-flower-chip .review-flower-name{font-size:.85rem}.review-text-button{padding:4px 5px!important}}
+
+/* Optional game nickname abbreviations, separated from normal comment input. */
+.account-alias-panel{margin-top:8px}
+.account-alias-panel summary{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.95rem}
+.account-alias-panel summary::-webkit-details-marker{display:none}
+.account-alias-panel summary::after{content:"";display:block;width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);margin-left:auto;margin-bottom:3px}
+.account-alias-panel[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+#account-alias-count{font-size:.82rem;color:#718070;font-weight:500}
+.account-alias-row{display:flex;align-items:center;gap:4px;border-top:1px solid #e5e9df;padding:10px 0}
+.account-alias-row>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.account-alias-row strong{display:block;color:#435d3e;font-size:.95rem}
+.account-alias-row small{display:block;color:#718070;margin-top:3px;font-size:.8rem}
+#batch-remember-alias:not([hidden]){display:block!important;text-align:left;padding:5px 0!important;line-height:1.4}
+
+
+/* Editorial typography — traditional Chinese, with native fallbacks. */
+:root {
+  --ui-font: "Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+  --serif: "Noto Serif TC","Songti TC","PMingLiU","Noto Serif CJK TC",serif;
+  font-family: var(--ui-font);
+}
+body {
+  font-family: var(--ui-font);
+  font-weight: 400;
+  letter-spacing: .012em;
+  line-height: 1.58;
+}
+button, input, select, textarea {
+  font-family: var(--ui-font);
+}
+.brand-lockup h1,
+.catalog-topline h2,
+.catalog-heading,
+.friend-update-title,
+#stock-dialog .stock-page-title,
+#admin-panel-title,
+#stock-edit-dialog h3 {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: .065em;
+  line-height: 1.4;
+}
+.brand-lockup small {
+  font-family: var(--ui-font);
+  letter-spacing: .05em;
+  font-weight: 500;
+}
+.friend-update-card h3, .review-heading h3, .review-section-heading h4,
+#review-edit-title, #catalog .collection-card h3, .friend-result-name,
+.review-account-name, .review-flower-chip .review-flower-name,
+#friend-management-panel summary {
+  font-family: var(--ui-font);
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+#flower-stats strong, .grade-totals button strong {
+  font-family: var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 600;
+}
+.review-stat strong, .review-account-total, .friend-result-count {
+  font-family: var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+.garden-bottom button, .review-text-button {
+  font-family: var(--ui-font);
+  font-weight: 600;
+  letter-spacing: .005em;
+}
