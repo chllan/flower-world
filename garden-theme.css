@@ -201,3 +201,35 @@ body{background:radial-gradient(ellipse at 95% 0%,#dbe7d5 0%,transparent 37%),ra
  #catalog .grade-options{gap:4px}
 }
 @media(max-width:350px){.brand-lockup h1{font-size:1rem;letter-spacing:.04em}.mark{width:40px;height:40px}.friend-result{padding:10px 23px 10px 10px}}
+
+/* Inline confirmation and modal editing; the original scan rows remain internal. */
+#stock-rows[hidden]{display:none!important}
+#stock-results .stock-inline-review li{
+  display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:8px;
+  align-items:center;padding:9px 0;border-bottom:1px solid #e0e5d9
+}
+#stock-results .stock-inline-review li:last-child{border-bottom:0}
+#stock-results .stock-inline-review img{width:42px;height:42px}
+.stock-review-placeholder{width:42px;min-height:42px;border:1px dashed #d7ddcf;border-radius:8px}
+.stock-review-field{min-width:0}
+.stock-review-field label{font-size:.73rem}
+.stock-review-field input{font-size:16px!important;margin-top:3px;padding:8px 7px;min-height:40px}
+.stock-review-actions{display:flex;flex-direction:column;gap:5px;align-items:stretch}
+.stock-review-actions button{white-space:nowrap;min-height:36px;padding:5px 9px;font-size:.78rem;border-radius:9px}
+.stock-review-save{background:#5d7356;color:white;border-color:#5d7356}
+.stock-review-remove{background:#fffdf8;color:#a05248;border-color:#ead5cd}
+@media(min-width:520px){.stock-review-actions{flex-direction:row}.stock-review-field input{padding:8px 12px}}
+#stock-edit-dialog{
+  position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 32px));max-height:85dvh;
+  padding:20px;overflow:auto;border:1px solid #cbd9c4;border-radius:19px;
+  background:#fffdf7;color:var(--ink);box-shadow:0 16px 70px #27392246;
+}
+#stock-edit-dialog:not([open]){display:none!important}
+#stock-edit-dialog::backdrop{background:#263b2d75;backdrop-filter:blur(3px)}
+#stock-edit-dialog h3{font-family:var(--serif);font-size:1.25rem;margin-bottom:12px}
+#stock-edit-dialog img{width:78px;max-height:78px;object-fit:contain;display:block;margin:0 auto 12px}
+#stock-edit-dialog img[hidden]{display:none}
+#stock-edit-dialog .actions button[type="submit"]{background:#5d7356;color:white;border-color:#5d7356}
+#stock-publish-status:not([hidden]){padding:9px 11px;border-radius:9px;background:#ffffffb8;border:1px solid #d7e0d1;line-height:1.5;font-size:.85rem}
+#stock-other-confirmed{margin-top:14px}
+#stock-other-confirmed summary{cursor:pointer;font-weight:650;font-size:.88rem;color:#536750}

@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=refined-garden-4"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
-<script defer src="./stock-check.js?v=compact-garden-3"></script>
+<script defer src="./stock-check.js?v=inline-review-1"></script>
 <script defer src="./garden-ui.js?v=refined-garden-4"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
@@ -134,7 +134,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=refined-garden-4">
+<link rel="stylesheet" href="./garden-theme.css?v=inline-review-1">
 </head>
 <body>
 <header class="top">
@@ -286,25 +286,24 @@ body[data-active-view="stock"] .intro{display:none}
   <h2 id="stock-title" class="stock-page-title">比對倉庫截圖</h2>
   <div class="stock-card">
   <label>上傳倉庫「鮮花」截圖（可多選） <input id="stock-file" type="file" accept="image/*" multiple></label>
-  <p class="stock-help">多張截圖會合併比對。請讓花朵格子完整入鏡，點「核對」可確認或更正暫判花名。</p>
+  <p class="stock-help">多張截圖會合併比對。請讓花朵格子完整入鏡；未辨識的花可直接填寫花名並儲存。</p>
   <p id="stock-status" role="status"></p>
   <div class="stock-contribution">
     <h3>辨識修正</h3>
     <div class="actions">
       <button id="stock-submit-corrections" type="button" hidden disabled>上傳辨識修正</button>
-      <button id="stock-export-corrections" type="button" disabled>匯出修正檔</button>
       <button id="stock-import-corrections" type="button" hidden>匯入修正檔</button>
       <input id="stock-corrections-file" type="file" accept=".json,application/json" hidden>
       <button id="stock-publish-corrections" type="button" hidden>發布辨識修正</button>
     </div>
-    <p id="stock-contribution-hint">公開同步尚未設定。更正後可先匯出修正檔，交給管理員發布。</p>
+    <p id="stock-contribution-hint">公開同步尚未設定，修正會暫存於此裝置。</p>
+    <p id="stock-publish-status" role="status" aria-live="polite" hidden></p>
     <details id="stock-corrections-list" hidden><summary>待上傳的花名</summary><ul id="stock-corrections-items"></ul></details>
-    <p id="stock-publish-status" role="status" hidden></p>
   </div>
   <label id="stock-friend-bar">比對好友
     <select id="stock-friend" disabled><option value="">選擇一位好友</option></select>
   </label>
-  <section id="stock-edit-dialog" aria-labelledby="stock-edit-title" hidden>
+  <dialog id="stock-edit-dialog" aria-labelledby="stock-edit-title">
   <h3 id="stock-edit-title">編輯比對花名</h3>
   <img id="stock-edit-image" alt="倉庫花朵小圖" hidden>
   <form id="stock-edit-form">
@@ -314,13 +313,13 @@ body[data-active-view="stock"] .intro{display:none}
     <p id="stock-edit-note"></p>
     <div class="actions">
       <button type="submit">儲存花名</button>
-      <button id="stock-edit-remove" type="button">從比對移除</button>
+      <button id="stock-edit-remove" type="button">刪除</button>
       <button id="stock-edit-cancel" type="button">取消</button>
     </div>
   </form>
-</section>
+</dialog>
   <section id="stock-results" aria-live="polite"></section>
-  <div id="stock-rows"></div>
+  <div id="stock-rows" hidden aria-hidden="true"></div>
   <div class="actions"><button id="stock-add" type="button">手動補一筆</button></div>
   </div>
 </section>

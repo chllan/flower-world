@@ -13,7 +13,6 @@
   const editCandidates = $('stock-edit-candidates');
   const publishCorrections = $('stock-publish-corrections');
   const publishStatus = $('stock-publish-status');
-  const exportCorrections = $('stock-export-corrections');
   const importCorrections = $('stock-import-corrections');
   const correctionsFile = $('stock-corrections-file');
   const submitCorrections = $('stock-submit-corrections');
@@ -24,6 +23,8 @@
   let publicLoad=null;
   let publicSubmitting=false;
   const rowSamples = new WeakMap();
+  const pendingDrafts = new WeakMap();
+  const pendingInputs = new WeakMap();
   const correctionKey = 'flower-stock-corrections-v1';
   let corrections;
   let editingRows = [];
@@ -56,9 +57,12 @@
   };
 
   function closeEditor() {
-    editor.hidden = true;
+    if (editor.open) editor.close();
     editingRows = [];
   }
+
+  editor.addEventListener('cancel', () => { editingRows = []; });
+  editor.addEventListener('close', () => { editingRows = []; });
 
   function addRow(tile, {candidates=[], confirmed='', provisional='', sample} = {}, destination=rows) {
     const row = make('div', undefined, 'stock-row');
@@ -76,13 +80,6 @@
     list.append(...candidates.map(candidate => new Option(candidate)));
     name.setAttribute('list', list.id);
     name.value = confirmed;
-    if (sample) name.addEventListener('change', () => {
-      const corrected=canonical(name.value);
-      if (flowers.has(corrected)) {
-        rememberCorrection(corrected,sample);
-        showMatches('已加入「'+corrected+'」的待發布修正。');
-      }
-    });
     const label = make('label', '花名');
     label.append(name);
     row.append(picture, label, list);
@@ -90,10 +87,15 @@
     return name;
   }
   $('stock-add').onclick = () => {
-    addRow().focus();
+    const input=addRow();
     showMatches();
+    const reviewInput=pendingInputs.get(input.closest('.stock-row'));
+    if (reviewInput) {
+      reviewInput.closest('details').open=true;
+      reviewInput.scrollIntoView({behavior:'smooth',block:'center'});
+      reviewInput.focus({preventScroll:true});
+    }
   };
-  rows.addEventListener('input', () => showMatches());
 
   function editMatch(name, thumbnail, sourceRows) {
     if (files.disabled) return;
@@ -114,10 +116,9 @@
     $('stock-edit-note').textContent=sourceRows.length>1
       ? '這個結果合併了 '+sourceRows.length+' 格，編輯會套用到這些格子。'
       : rowSamples.has(sourceRows[0])
-        ? '儲存後會加入待發布修正。管理員發布後，其他裝置也能沿用。'
+        ? '儲存後會加入待上傳修正，可分享辨識結果給其他使用者。'
         : '這裡只編輯本次比對的結果。';
-    editor.hidden=false;
-    editor.scrollIntoView({behavior:'smooth',block:'start'});
+    if (!editor.open) editor.showModal();
     editName.focus({preventScroll:true});
     editName.select();
   }
@@ -225,15 +226,13 @@
     corrections ??= readCorrections();
     publishCorrections.hidden=!adminToken || !corrections.length;
     publishCorrections.textContent='發布辨識修正（'+corrections.length+'）';
-    exportCorrections.disabled=!corrections.length;
-    exportCorrections.textContent='匯出修正檔'+(corrections.length ? '（'+corrections.length+'）' : '');
     importCorrections.hidden=!adminToken;
     submitCorrections.hidden=!publicEndpoint;
     submitCorrections.disabled=!corrections.length || publicSubmitting;
     submitCorrections.textContent=publicSubmitting?'正在上傳…':'上傳辨識修正'+(corrections.length?'（'+corrections.length+'）':'');
     $('stock-contribution-hint').textContent=publicEndpoint
       ? '所有人都可上傳倉庫辨識修正；不會更動圖鑑名稱或好友資料。'
-      : '公開同步尚未設定。更正後可先匯出修正檔，交給管理員發布。';
+      : '公開同步尚未設定，修正會暫存於此裝置。';
     $('stock-corrections-list').hidden=!corrections.length;
     $('stock-corrections-items').replaceChildren(...corrections.map(entry=>{
       const item=make('li');
@@ -296,6 +295,7 @@
     const pending=[...corrections];
     let uploaded=0, conflicts=0;
     updateCorrectionButton();
+    correctionFeedback('正在上傳 '+pending.length+' 筆辨識修正，請稍候…');
     try {
       for (let start=0;start<pending.length;start+=20) {
         const batch=pending.slice(start,start+20);
@@ -310,7 +310,7 @@
         conflicts+=body.conflicts.length;
         persistCorrections();
       }
-      correctionFeedback('已同步 '+uploaded+' 筆辨識修正。'+(conflicts?' '+conflicts+' 筆與已上傳的結果不同，仍保留於本機，可交給管理員確認。':''));
+      correctionFeedback('已同步 '+uploaded+' 筆辨識修正。'+(conflicts?' '+conflicts+' 筆與已上傳的結果不同，仍保留於本機，可由管理員確認。':''));
     } catch(error) {
       correctionFeedback((uploaded?'已完成 '+uploaded+' 筆，其餘保留。':'')+(error.message||'公開修正上傳失敗，請稍後再試。'));
     } finally {
@@ -318,23 +318,6 @@
       updateCorrectionButton();
       await loadPublicCorrections(true);
     }
-  };
-
-  // Visitors can share validated color-sample corrections without exposing a write credential.
-  // No screenshot, friend list, or administrator token is included in this file.
-  exportCorrections.onclick = () => {
-    if (!corrections?.length) return;
-    const data=JSON.stringify({format:'flower-world-stock-corrections',version:1,corrections:encodeCorrections(corrections)});
-    const blob=new Blob([data],{type:'application/json'});
-    const url=URL.createObjectURL(blob);
-    const link=make('a');
-    link.href=url;
-    link.download='flower-world-辨識修正-'+new Date().toISOString().slice(0,10)+'.json';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-    correctionFeedback('修正檔已準備下載，請從下載項目分享給管理員。');
   };
 
   importCorrections.onclick = () => {
@@ -798,28 +781,142 @@
     return canvas;
   }
 
+  function renderPendingRows(pending, selected, pendingOpen=true) {
+    if (!pending.length) return;
+    const withSuggestions=pending.filter(row => flowers.has(canonical(row.dataset.provisional || ''))).length;
+    const review=make('details');
+    review.id='stock-pending';
+    review.open=pendingOpen;
+    const pendingList=make('ul',undefined,'stock-matches stock-inline-review');
+    const list=make('datalist');
+    list.id='stock-review-names-'+ ++rowId;
+    const candidates=new Set();
+    for (const row of pending) {
+      for (const option of row.querySelectorAll('option')) candidates.add(option.value);
+      if (row.dataset.provisional) candidates.add(row.dataset.provisional);
+    }
+    for (const name of flowers.keys()) candidates.add(name);
+    list.append(...[...candidates].map(name=>new Option(name)));
+    for (const [index,row] of pending.entries()) {
+      const nameInput=row.querySelector('input');
+      const item=make('li');
+      const thumbnail=row.querySelector('img')?.src;
+      if (thumbnail) {
+        const image=make('img');
+        image.src=thumbnail;
+        image.alt='待確認的花朵';
+        item.append(image);
+      } else {
+        const blank=make('span','', 'stock-review-placeholder');
+        blank.setAttribute('aria-hidden','true');
+        item.append(blank);
+      }
+      const guess=canonical(row.dataset.provisional || '');
+      const guessedFlower=flowers.get(guess);
+      const field=make('div',undefined,'stock-review-field');
+      const label=make('label',guessedFlower ? '暫判花名' : '花名未辨識');
+      const input=make('input');
+      input.setAttribute('list',list.id);
+      input.setAttribute('aria-label','第 '+(index+1)+' 格花名');
+      input.placeholder='輸入花名';
+      input.value=pendingDrafts.has(row) ? pendingDrafts.get(row) : (nameInput.value || (guessedFlower ? guess : ''));
+      label.append(input);
+      field.append(label);
+      if (guessedFlower && selected && guessedFlower.owners.has(selected)) {
+        field.append(make('small','好友花冊有這朵','stock-match-detail'));
+      }
+      pendingInputs.set(row,input);
+      input.addEventListener('input',()=>{pendingDrafts.set(row,input.value);input.setCustomValidity('');});
+      const actions=make('div',undefined,'stock-review-actions');
+      const save=make('button','儲存','stock-review-save');
+      const remove=make('button','刪除','stock-review-remove');
+      save.type=remove.type='button';
+      const saveName=()=>{
+        const name=canonical(input.value);
+        if (!flowers.has(name)) {
+          input.setCustomValidity('找不到這個花名，請輸入圖鑑中的名稱。');
+          input.reportValidity();
+          return;
+        }
+        nameInput.value=name;
+        pendingDrafts.delete(row);
+        const sample=rowSamples.get(row);
+        if (sample) rememberCorrection(name,sample);
+        const included=!selected || flowers.get(name).owners.has(selected);
+        input.blur();
+        showMatches('已儲存「'+name+'」。'+(sample ? ' 已加入待上傳修正。' : '')+
+          (!included ? ' 這位好友的花冊沒有這朵花。' : ''));
+      };
+      save.onclick=saveName;
+      input.addEventListener('keydown',event=>{
+        if (event.key==='Enter') {event.preventDefault();saveName();}
+      });
+      remove.onclick=()=>{
+        row.remove();
+        showMatches('已從本次比對刪除。');
+      };
+      actions.append(save,remove);
+      item.append(field,actions);
+      pendingList.append(item);
+    }
+    const note=pending.length+' 格待確認'+(withSuggestions?'（'+withSuggestions+' 格有暫判花名）':'');
+    review.append(make('summary',note),list,pendingList);
+    results.append(review);
+  }
+
+  function renderOtherMatches(entries,selected,open=false) {
+    if (!entries.length) return;
+    const detail=make('details');
+    detail.id='stock-other-confirmed';
+    detail.open=open;
+    const list=make('ul',undefined,'stock-matches stock-confirmed');
+    for (const [name,{thumbnail,sourceRows}] of entries) {
+      const item=make('li');
+      if (thumbnail) {
+        const image=make('img');
+        image.src=thumbnail;
+        image.alt='';
+        item.append(image);
+      }
+      const edit=make('button','編輯','stock-match-edit');
+      edit.type='button';
+      edit.setAttribute('aria-label','編輯 '+name);
+      edit.onclick=()=>editMatch(name,thumbnail,sourceRows);
+      item.append(make('span',name,'stock-match-label'),edit);
+      list.append(item);
+    }
+    detail.append(make('summary',(selected?'其他已辨識花名':'已辨識花名')+'（'+entries.length+' 種）'),list);
+    results.append(detail);
+  }
   function showMatches(message='') {
     const selected=compareFriend.value;
     compareFriend.disabled=files.disabled || !rows.children.length;
+    const pendingOpen=results.querySelector('#stock-pending')?.open ?? true;
+    const otherOpen=results.querySelector('#stock-other-confirmed')?.open ?? !selected;
+    const byName=new Map();
+    const otherByName=new Map();
+    const pending=[];
+    for (const row of rows.children) {
+      const name=canonical(row.querySelector('input').value);
+      if (!flowers.has(name)) {pending.push(row);continue;}
+      const group=selected && flowers.get(name).owners.has(selected) ? byName : otherByName;
+      if (!group.has(name)) group.set(name,{thumbnail:'',sourceRows:[]});
+      const match=group.get(name);
+      match.sourceRows.push(row);
+      match.thumbnail ||= row.querySelector('img')?.src || '';
+    }
+    const feedback=make('div',message,'stock-export-status');
+    feedback.setAttribute('role','status');
     if (!selected) {
-      const prompt=message || (rows.children.length ? '選擇一位好友查看比對結果。' : '');
-      results.replaceChildren(...(prompt ? [make('p',prompt)] : []));
+      const prompt=rows.children.length ? '選擇一位好友查看比對結果。' : '';
+      results.replaceChildren(...(prompt ? [make('p',prompt)] : []), ...(message?[feedback]:[]));
+      renderPendingRows(pending,selected,pendingOpen);
+      renderOtherMatches([...otherByName],selected,otherOpen);
       return;
     }
     if (!rows.children.length && !message) {
       results.replaceChildren(make('p','目前沒有可比對的格子。請重新上傳截圖或手動補一筆。'));
       return;
-    }
-    const byName=new Map();
-    const pending=[];
-    for (const row of rows.children) {
-      const name=canonical(row.querySelector('input').value);
-      if (!flowers.has(name)) {pending.push(row);continue;}
-      if (!flowers.get(name).owners.has(selected)) continue;
-      if (!byName.has(name)) byName.set(name,{thumbnail:'',sourceRows:[]});
-      const match=byName.get(name);
-      match.sourceRows.push(row);
-      match.thumbnail ||= row.querySelector('img')?.src || '';
     }
     const matches=[...byName];
     const list=make('ul',undefined,'stock-matches stock-confirmed');
@@ -841,7 +938,7 @@
       list.append(item);
     }
     const title='截圖中「'+selected+'」有的花（'+matches.length+' 種）';
-    const withSuggestions=pending.filter(row => flowers.has(canonical(row.querySelector('input').value || row.dataset.provisional || ''))).length;
+    const withSuggestions=pending.filter(row => flowers.has(canonical(row.dataset.provisional || ''))).length;
     const note=pending.length ? pending.length+' 格待確認，其中 '+withSuggestions+' 格有暫判花名。' : '';
     const summary=note ? [title,note] : [title];
     if (!matches.length) lines.push(pending.length ? '目前還沒有已確認的符合結果。' : '沒有符合的花。');
@@ -855,46 +952,9 @@
     }}));
     copy.onclick=() => copyResults(copy,summary,lines);
     actions.append(capture,copy);
-    const feedback=make('div',message,'stock-export-status');
-    feedback.setAttribute('role','status');
-    const pendingOpen=results.querySelector('#stock-pending')?.open;
-    results.replaceChildren(
-      make('h3',title),
-      actions,
-      feedback,
-      list
-    );
+    results.replaceChildren(make('h3',title),actions,feedback,list);
     if (!matches.length) results.append(make('p',lines[0]));
-    if (pending.length) {
-      const review=make('details');
-      review.id='stock-pending';
-      review.open=pendingOpen ?? true;
-      const pendingList=make('ul',undefined,'stock-matches');
-      for (const [index,row] of pending.entries()) {
-        const label=row.querySelector('input');
-        const item=make('li');
-        const thumbnail=row.querySelector('img')?.src;
-        if (thumbnail) {
-          const image=make('img');
-          image.src=thumbnail;
-          image.alt='';
-          item.append(image);
-        }
-        const guess=canonical(label.value || row.dataset.provisional || '');
-        const guessedFlower=flowers.get(guess);
-        const text=make('span',undefined,'stock-match-label');
-        text.append(make('strong',guessedFlower ? guess : '花名未辨識'));
-        const ownership=guessedFlower?.owners.has(selected) ? ' · 好友花冊有這朵' : '';
-        if (guessedFlower) text.append(make('small','暫判'+ownership,'stock-match-detail'));
-        const confirm=make('button',guessedFlower || row.querySelector('option') ? '核對' : '填花名','stock-match-edit');
-        confirm.type='button';
-        confirm.setAttribute('aria-label','確認第 '+(index+1)+' 格花名');
-        confirm.onclick=() => editMatch(guessedFlower ? guess : label.value,thumbnail,[row]);
-        item.append(text,confirm);
-        pendingList.append(item);
-      }
-      review.append(make('summary',note),pendingList);
-      results.append(review);
-    }
+    renderPendingRows(pending,selected,pendingOpen);
+    renderOtherMatches([...otherByName],selected,otherOpen);
   }
 })();
