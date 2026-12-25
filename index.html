@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="花花小世界，查找好友收藏的花種。">
+<meta name="theme-color" content="#f7f5ed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>花花小世界｜好友花種圖鑑</title>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=flower-world-1"></script>
+<script defer src="./flower-cards.js?v=flower-world-1"></script>
+<script defer src="./stock-check.js?v=22"></script>
+<script defer src="./garden-ui.js?v=1"></script>
+<style>
+.flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
+.flower-card-button img{width:42px;height:42px;object-fit:cover}
+.flower-card-dialog{width:min(370px,calc(100vw - 32px));padding:16px;border:1px solid #dce4db;border-radius:15px;color:#243a30;text-align:center}
+.flower-card-dialog::backdrop{background:#0f1e18a0}
+.flower-card-dialog img{display:block;width:min(100%,280px);height:auto;margin:0 auto 12px;border-radius:10px;image-rendering:auto}
+.flower-card-dialog h2{margin:0 0 12px;font-size:1.1rem}
+.friend-management{margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+.friend-management summary{cursor:pointer;font-weight:650}
+.friend-management .actions{margin-top:8px}
+.friend-management ul{list-style:none;padding:0;max-height:320px;overflow:auto}
+.friend-management li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.friend-management li button{flex-shrink:0}
+.friend-management button.danger{color:#9c302c}
+#friend-management-status:empty{display:none}
+nav[aria-label="花冊功能"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav[aria-label="花冊功能"] button{min-width:0;min-height:44px}
+.toolbar-short-label{display:none}
+#catalog .tools{grid-template-columns:minmax(0,1fr)}
+#catalog .friend-filter,#entry .friend-fields,.card-friend-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px}
+#catalog .friend-filter label,#entry .friend-fields label,.card-friend-fields label{min-width:0;grid-column:auto}
+#catalog .friend-filter :is(input,select),#entry .friend-fields :is(input,select),.card-friend-fields :is(input,select){height:44px;min-width:0}
+#entry .friend-fields:has(#new-field[hidden]),.card-friend-fields:has(label[hidden]){grid-template-columns:minmax(0,1fr)}
+.card-friend-fields{text-align:left}
+.flower-card-admin-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-block:8px}
+.flower-card-admin-actions:has(> button:not([hidden])){padding-top:8px;border-top:1px solid var(--line)}
+.flower-card-admin-actions:not(:has(> button:not([hidden]))){display:none}
+@media(max-width:620px){
+  .flower-toolbar:has(#card-upload:not([hidden])) nav{margin-bottom:6px}
+  .flower-toolbar .backup-import{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .flower-toolbar :is(nav[aria-label="花冊功能"],.backup-import) button{
+    padding-inline:3px;
+    font-size:clamp(.75rem,3.5vw,.95rem)
+  }
+  .flower-toolbar .toolbar-full-label{display:none}
+  .flower-toolbar .toolbar-short-label{display:inline}
+}
+.flower-card-dialog:has(#card-edit:not([hidden])),.flower-card-dialog:has(.card-friend-form:not([hidden])){width:min(460px,calc(100vw - 24px));max-height:90dvh;overflow:auto}
+#card-edit{text-align:left}
+#card-edit canvas{display:block;width:min(280px,100%);height:auto;margin:8px auto;border-radius:8px}
+#card-crop-preview{background:conic-gradient(#e7e4e0 25%,#f8f6f3 0 50%,#e7e4e0 0 75%,#f8f6f3 0) 0 0/20px 20px}
+#card-edit label{display:block;margin:8px 0}
+#card-edit input[type=range]{display:block;width:100%;margin:0}
+#card-edit .actions{margin-top:12px}
+#card-edit-status{min-height:1.5em;margin:6px 0}
+[hidden]{display:none!important}
+#catalog #catalog-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:760px){#catalog #catalog-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1050px){#catalog #catalog-cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:480px){
+  #catalog #catalog-cards{gap:6px}
+  #catalog .collection-card{min-width:0;padding:5px}
+  #catalog .collection-card h3{font-size:.86rem;overflow-wrap:anywhere}
+}
+.collection-card{position:relative}
+.collection-card .card-capture{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:44px;min-height:44px;padding:0;background:transparent;border:0;box-shadow:none;color:#243a30;z-index:1}
+.card-capture svg{width:22px;height:22px;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+@media(max-width:480px){
+  .collection-card .card-capture{top:4px;right:4px;width:34px;min-height:34px}
+  .card-capture svg{width:18px;height:18px}
+}
+.flower-detail-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:8px}
+.flower-detail-status{flex-basis:100%;margin:0}
+.flower-detail-status:empty{display:none}
+.capture-preview{max-height:90dvh;overflow:auto}
+.capture-preview img{width:100%;max-height:60dvh;object-fit:contain}
+.capture-preview .actions{justify-content:center}
+.capture-long[open]{display:flex;flex-direction:column}
+.capture-long img{max-height:none}
+.capture-long .actions{order:-1;position:sticky;top:0;z-index:1;background:#fff;padding-bottom:8px}
+#flower-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+#flower-stats strong{display:block;line-height:1.25;min-block-size:1.25em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#flower-stats[aria-busy="true"] strong{visibility:hidden}
+.flower-search{min-width:0}
+#catalog .tools>.flower-search{grid-column:1/-1}
+.flower-search-box{position:relative}
+.flower-search-box input[type=search]{padding-inline-end:48px}
+.flower-search-box input::-webkit-search-cancel-button{appearance:none}
+.flower-search-box button{position:absolute;inset-block:0;inset-inline-end:0;width:44px;min-height:0;padding:0;border:0;background:transparent;color:#243a30;font-size:1.4rem}
+.flower-search-box input:placeholder-shown + button{display:none}
+#admin-panel{box-sizing:border-box;text-align:left;max-height:90dvh;overflow:auto}
+#admin-panel .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#admin-panel button[hidden],#admin-panel label[hidden],#admin-panel form[hidden]{display:none}
+#stock-dialog{width:min(680px,calc(100% - 24px));max-height:90dvh;overflow:auto;text-align:left}
+#stock-friend-bar{position:sticky;top:0;z-index:2;display:grid;gap:4px;background:#fff;padding:8px 0}
+#stock-results:not(:empty){margin:12px 0 20px;padding:12px;border:1px solid #dce4db;border-radius:12px;background:#f5f8f3}
+#stock-results h3{margin:0 0 8px}
+#stock-results p{margin:6px 0}
+#stock-results .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stock-export-status:not(:empty){margin-top:8px}
+.stock-export-status textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px}
+.stock-matches{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.stock-matches li{display:flex;align-items:center;gap:10px;min-height:48px;overflow-wrap:anywhere}
+.stock-match-label{flex:1;min-width:0}
+.stock-match-detail{display:block}
+.stock-match-edit{flex:none;padding-inline:.65em;white-space:nowrap}
+#stock-pending{margin-top:12px}
+#stock-pending summary{cursor:pointer;font-weight:650}
+#stock-edit-form label[hidden]{display:none}
+#stock-results .stock-matches img{width:48px;height:48px;object-fit:contain;margin:0;flex:none;border-radius:8px}
+#stock-results .stock-confirmed{grid-template-columns:repeat(3,minmax(0,1fr))}
+#stock-results .stock-confirmed li{display:grid;justify-items:center;align-content:start;text-align:center;gap:4px;min-width:0}
+#stock-results .stock-confirmed .stock-match-edit{font-size:.8rem}
+#stock-edit-dialog{text-align:left;max-height:90dvh;overflow:auto}
+#stock-edit-dialog img{width:72px;margin:0 0 12px}
+#stock-edit-dialog img[hidden]{display:none}
+#stock-edit-dialog .actions{display:flex;flex-wrap:wrap;gap:8px}
+#stock-edit-remove{color:#8d322b}
+#stock-rows{display:grid;gap:8px}
+.stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
+.stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
+</style>
+<link rel="stylesheet" href="./garden-theme.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="wrap brand">
+    <div class="brand-lockup"><span class="mark" aria-hidden="true">✿</span><span>好友花種圖鑑</span></div>
+    <button type="button" id="garden-tools-toggle" aria-controls="garden-tools" aria-expanded="true">管理與工具 <span aria-hidden="true">⌄</span></button>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro" aria-label="花庫總覽">
+    <div class="garden-cover">
+      <div class="cover-content"><h1>花花小世界</h1></div>
+    </div>
+    <div class="stats" id="flower-stats" aria-busy="true"><div><strong id="flower-count">—</strong><span>圖鑑花種</span></div><div><strong id="friend-count">—</strong><span>位好友</span></div></div>
+    <div class="grade-totals" aria-label="各品級花種數量">
+      <button type="button" data-summary-grade="仙品"><span>仙品</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="華品"><span>華品</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="珍品"><span>珍品</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="普通"><span>普品</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="凡品"><span>凡品</span><strong>—</strong></button>
+    </div>
+  </section>
+  <div class="flower-toolbar" id="garden-tools">
+    <nav aria-label="花冊功能">
+      <button type="button" data-view="catalog" aria-current="page">花種收藏</button>
+      <button type="button" id="export-backup"><span class="toolbar-full-label">匯出好友備份</span><span class="toolbar-short-label">匯出備份</span></button>
+      <button id="admin-open" type="button" aria-haspopup="dialog">管理員登入</button>
+    </nav>
+    <div class="actions backup-import">
+      <button id="card-upload" data-admin hidden type="button">更新圖卡</button>
+      <button type="button" data-view="editor" data-admin hidden>更新好友</button>
+      <button type="button" id="import-backup" data-admin hidden><span class="toolbar-full-label">匯入好友備份</span><span class="toolbar-short-label">匯入備份</span></button>
+      <input type="file" id="backup-file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <p id="shared-status" role="status"></p>
+  <p id="connection" role="status">正在載入花冊…</p>
+  <section id="catalog" class="page" data-query-mode="flower" hidden>
+    <div class="catalog-topline"><h2 id="query-heading">搜尋花名</h2><span id="query-caption">查找好友收藏的花</span></div>
+    <div class="query-tabs" aria-label="查詢方式">
+      <button type="button" data-query="flower" aria-pressed="true">搜尋花名</button>
+      <button type="button" data-query="friend" aria-pressed="false">查詢好友</button>
+    </div>
+    <div class="tools">
+      <div class="flower-search">
+        <label for="search">搜尋花名</label>
+        <div class="flower-search-box">
+          <input id="search" type="search" placeholder="輸入花名，例如：滿天星">
+          <button type="button" data-clear-search="search" aria-label="清除搜尋花名文字">×</button>
+        </div>
+      </div>
+      <div class="friend-filter">
+        <label>選擇好友<select id="filter"><option value="">所有好友</option></select></label>
+        <label>搜尋好友<input id="friend-filter-search" type="search" placeholder="輸入部分名字" autocomplete="off"></label>
+        <span id="friend-filter-status" role="status"></span>
+      </div>
+      <div class="grade-filter"><span id="catalog-grade-label">品級</span><select aria-labelledby="catalog-grade-label" id="catalog-grade"><option value="">全部品級</option><option>仙品</option><option>華品</option><option>珍品</option><option>普通</option><option>凡品</option><option value="ungraded">未分類</option></select><div class="grade-options" role="group" aria-labelledby="catalog-grade-label" hidden></div></div>
+    </div>
+    <div class="catalog-view-options">
+      <label>顯示方式<select id="layout"><option value="cards">收藏卡片</option><option value="list">持有人清單</option><option value="matrix">好友持有矩陣</option></select></label>
+    </div>
+    <h2 id="catalog-heading" class="catalog-heading">花朵圖鑑</h2>
+    <div class="results"><p id="summary"></p></div>
+    <p id="catalog-card-status" role="status" hidden>花卡尚未顯示，這裡可以先查花名和擁有者。</p>
+    <div id="catalog-cards" class="flower-grid" tabindex="0" role="region" aria-label="花種卡片" hidden></div>
+    <div class="table-frame" tabindex="0" aria-label="花種及好友持有紀錄"><table id="inventory"></table></div>
+  </section>
+  <section id="editor" class="page" hidden>
+    <form id="entry">
+      <div class="tools friend-fields"><label>選擇好友<select id="friend"><option value="">新增好友</option></select></label>
+      <label id="new-field">新好友名稱<input id="new-friend" maxlength="80" placeholder="輸入遊戲暱稱"></label></div>
+      <details id="friend-management" class="friend-management" hidden>
+        <summary>管理這位好友</summary>
+        <fieldset id="friend-management-fields" style="border:0;padding:0;margin:10px 0 0;min-width:0">
+          <label>好友名稱<input id="rename-friend" maxlength="80"></label>
+          <div class="actions">
+            <button id="save-friend-name" type="button">儲存新名字</button>
+            <button id="delete-friend" class="danger" type="button">刪除整位好友</button>
+          </div>
+          <h3>已儲存的花</h3>
+          <label>搜尋這位好友的花<input id="friend-flower-search" type="search" placeholder="輸入部分花名" aria-controls="friend-flowers"></label>
+          <p id="friend-flower-empty" role="status" hidden>這位好友目前沒有花。</p>
+          <ul id="friend-flowers" aria-label="已儲存的花"></ul>
+        </fieldset>
+        <p id="friend-management-status" role="status"></p>
+      </details>
+      <div class="upload"><label for="screenshots">上傳遊戲截圖</label><p>可選多張圖片。請確認截圖中顯示清楚的花名。</p><input type="file" id="screenshots" accept="image/*" multiple>
+      <div id="previews" class="previews"></div></div>
+      <label for="manual">手動輸入花名（選填）</label>
+      <textarea id="manual" rows="3" placeholder="每行一個花名，也可用頓號分隔"></textarea>
+      <button class="primary" id="review-button">前往確認</button>
+      <p id="progress" role="status"></p>
+    </form>
+    <section id="review" hidden>
+      <h2>確認花名</h2><p id="target"></p><div id="review-images" class="previews"></div>
+      <div id="review-rows"></div>
+      <button type="button" id="add-row">新增一列</button>
+      <details id="ocr-details" hidden><summary>查看原始辨識文字</summary><pre id="ocr-raw"></pre></details>
+      <p id="review-message" role="status"></p>
+      <div class="actions"><button type="button" id="back">返回上傳</button><button class="primary" type="button" id="save">確認並儲存</button></div>
+    </section>
+  </section>
+  <template id="card-friend-template">
+    <form class="card-friend-form" hidden>
+      <div class="card-friend-fields">
+        <label>選擇好友 <select name="friend"><option value="">新增好友</option></select></label>
+        <label>新好友名稱 <input name="newFriend" maxlength="80" required></label>
+      </div>
+      <p role="status"></p>
+      <button type="submit">加到好友花冊</button>
+    </form>
+  </template>
+  <template id="card-edit-template">
+    <form id="card-edit" hidden>
+      <label>花名 <input id="card-edit-name" maxlength="80" required></label>
+      <p id="card-edit-name-note" hidden>更正花名會同步更新所有好友的持有紀錄。</p>
+      <div class="grade-filter">
+        <span id="card-edit-grade-label">品級</span>
+        <select id="card-edit-grade" aria-labelledby="card-edit-grade-label"><option>仙品</option><option>華品</option><option>珍品</option><option value="普通">普品</option><option>凡品</option><option value="ungraded" selected>未分類</option></select>
+        <div class="grade-options" role="group" aria-labelledby="card-edit-grade-label" hidden></div>
+      </div>
+      <label>選擇截圖 <input id="card-edit-file" type="file" accept="image/*"></label>
+      <div id="card-crop-controls" hidden>
+        <label>裁切位置
+          <select id="card-crop-position">
+            <option value="single">單張圖</option>
+            <option value="0">左上</option><option value="1">上中</option><option value="2">右上</option>
+            <option value="3">左中</option><option value="4">正中</option><option value="5">右中</option>
+            <option value="6">左下</option><option value="7">下中</option><option value="8">右下</option>
+          </select>
+        </label>
+        <canvas id="card-crop-preview" width="768" height="768" role="img" aria-label="發布前預覽"></canvas>
+        <label>左右 <input id="card-crop-x" type="range" min="-100" max="100" value="0"></label>
+        <label>上下 <input id="card-crop-y" type="range" min="-100" max="100" value="0"></label>
+        <label>放大 <input id="card-crop-zoom" type="range" min="75" max="250" value="100"></label>
+        <label><input id="card-remove-stars" type="checkbox" checked> 去掉上方星星</label>
+        <label id="card-star-trim-field">去星星裁切幅度 <output id="card-star-value">6%</output>
+          <input id="card-star-trim" type="range" min="0" max="35" value="6">
+        </label>
+      </div>
+      <p id="card-edit-status" role="status"></p>
+      <div class="actions">
+        <button id="card-edit-save" type="submit" disabled>儲存並發布</button>
+        <button id="card-edit-cancel" type="button">取消</button>
+      </div>
+    </form>
+  </template>
+</main>
+<nav class="garden-bottom" aria-label="快速功能">
+  <button type="button" data-query="flower" aria-pressed="true"><span class="nav-icon search-symbol" aria-hidden="true"></span><span>搜花名</span></button>
+  <button type="button" data-query="friend" aria-pressed="false"><span class="nav-icon people-symbol" aria-hidden="true"></span><span>找好友</span></button>
+  <button id="stock-open" type="button" aria-haspopup="dialog"><span class="nav-icon stock-symbol" aria-hidden="true"></span><span>比對倉庫</span></button>
+</nav>
+<dialog id="admin-panel" class="flower-card-dialog" aria-labelledby="admin-panel-title">
+  <h2 id="admin-panel-title">管理員登入</h2>
+  <form id="admin-login">
+    <label id="token-text-label" hidden>用替代文字輸入權杖
+      <textarea id="token-text" rows="1" autocorrect="on" autocapitalize="off" spellcheck="true" placeholder="輸入 iPhone 設定的縮寫"></textarea>
+    </label>
+    <label id="token-password-label">GitHub 更新權杖<input id="shared-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="actions">
+      <button id="token-shortcut" type="button" aria-controls="token-text-label" aria-expanded="false">使用替代文字</button>
+      <button id="admin-login-button" type="submit">登入</button>
+    </div>
+  </form>
+  <p id="admin-login-status" role="status"></p>
+  <div class="actions">
+    <button id="admin-logout" data-admin hidden type="button">登出</button>
+    <button id="publish-shared" data-admin hidden type="button">發布目前好友資料</button>
+    <button id="admin-close" type="button">關閉</button>
+  </div>
+  <p id="shared-admin-status" role="status"></p>
+</dialog>
+<dialog id="stock-dialog" class="flower-card-dialog" aria-labelledby="stock-title">
+  <form method="dialog"><button type="submit">關閉</button></form>
+  <h2 id="stock-title">比對倉庫截圖</h2>
+  <label>上傳倉庫「鮮花」截圖（可多選） <input id="stock-file" type="file" accept="image/*" multiple></label>
+  <p>多張截圖會合併比對。請讓花朵格子完整入鏡，點「核對」可確認或更正暫判花名。</p>
+  <p id="stock-status" role="status"></p>
+  <button id="stock-publish-corrections" type="button" hidden>發布辨識修正</button>
+  <p id="stock-publish-status" role="status" hidden></p>
+  <label id="stock-friend-bar">比對好友
+    <select id="stock-friend" disabled><option value="">選擇一位好友</option></select>
+  </label>
+  <section id="stock-results" aria-live="polite"></section>
+  <div id="stock-rows"></div>
+  <div class="actions"><button id="stock-add" type="button">手動補一筆</button></div>
+</dialog>
+<dialog id="stock-edit-dialog" class="flower-card-dialog" aria-labelledby="stock-edit-title">
+  <h2 id="stock-edit-title">編輯比對花名</h2>
+  <img id="stock-edit-image" alt="倉庫花朵小圖" hidden>
+  <form id="stock-edit-form">
+    <label>相似的花 <select id="stock-edit-candidates"></select></label>
+    <label>花名 <input id="stock-edit-name" list="stock-edit-names" required></label>
+    <datalist id="stock-edit-names"></datalist>
+    <p id="stock-edit-note"></p>
+    <div class="actions">
+      <button type="submit">儲存花名</button>
+      <button id="stock-edit-remove" type="button">從比對移除</button>
+      <button id="stock-edit-cancel" type="button">取消</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

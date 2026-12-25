@@ -1,0 +1,73 @@
+:root {
+  color-scheme:light;
+  --ink:#33443a;
+  --muted:#738074;
+  --line:#e2e6da;
+  --paper:#fffefa;
+  --sage:#637d58;
+  --light-sage:#edf1e8;
+  --shadow:0 9px 30px #424c3210;
+  font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  background:#f6f5ee;color:var(--ink);
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#f6f5ee;line-height:1.55}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;color:var(--ink);border:1px solid var(--line);background:var(--paper);padding:.62rem .85rem;border-radius:12px;min-height:42px;line-height:1.35;font-weight:650}
+button:active{transform:translateY(1px)}
+button:disabled{cursor:default;opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #9eaf83;outline-offset:2px}
+input:not([type=checkbox]):not([type=range]),select,textarea{display:block;width:100%;min-width:0;border:1px solid #dce1d4;border-radius:12px;background:#fffefa;color:var(--ink);padding:.65rem .8rem;font-size:16px;min-height:44px}
+input[type=file]{padding:.5rem}
+textarea{resize:vertical}
+input[type=checkbox],input[type=range]{accent-color:var(--sage)}
+label{display:block;min-width:0;font-size:.875rem;font-weight:650;color:#536454}
+label>input,label>textarea,label>select{margin-top:5px}
+p{margin:.5rem 0;overflow-wrap:anywhere}
+h1,h2,h3{line-height:1.35;margin:0}
+.wrap{width:min(calc(100% - 32px),1120px);margin-inline:auto}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.primary{background:#637d58;border-color:#637d58;color:white}
+.danger{color:#a23d34}
+.page{min-width:0}
+.tools{display:grid;gap:13px;margin-bottom:12px}
+.grade-filter{display:grid;gap:6px;align-content:start}
+.grade-filter>span{font-size:.86rem;font-weight:650;color:#536454}
+.grade-options{display:flex;flex-wrap:wrap;gap:7px}
+.grade-options button{min-height:36px;padding:6px 12px;font-size:.85rem;border-radius:18px}
+.grade-options button[aria-pressed=true]{color:white;background:var(--sage);border-color:var(--sage)}
+.table-frame{overflow:auto;border:1px solid var(--line);border-radius:15px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:12px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--line)}
+thead{background:#eff1e7}
+th{font-weight:650}
+table.matrix td,table.matrix thead th:not(:first-child){text-align:center;white-space:nowrap}
+table.matrix th:first-child{position:sticky;left:0;background:#fffefa;z-index:1}
+.owner{display:inline-block;padding:4px 9px;min-height:28px;margin:2px;font-size:.82rem;border-radius:16px}
+.flower-grid{display:grid;align-items:stretch;gap:12px}
+.collection-card{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:var(--shadow)}
+.collection-image{width:100%;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;padding:0;border:0;border-radius:12px;background:linear-gradient(145deg,#f9f8f0,#eef1e7)}
+.collection-image img{width:100%;height:100%;object-fit:contain}
+.collection-image .flower-no-image{font-size:.8rem;color:var(--muted)}
+.collection-card h3{margin:10px 0 5px;line-height:1.32;font-size:1rem}
+.gallery-grade{font-size:.73rem;border-radius:12px;padding:3px 10px;background:#e8eee7;color:#536454;line-height:1.4}
+.collection-owners{width:100%;margin-top:8px;max-height:104px;overflow:auto;color:#6d796e;font-size:.75rem}
+.collection-owners ul{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:0}
+.collection-owners li{border-radius:9px;background:#f0f2e9;padding:3px 7px;overflow-wrap:anywhere}
+.collection-card[data-grade="仙品"] .gallery-grade{background:#f3e1e6;color:#8c5066}
+.collection-card[data-grade="華品"] .gallery-grade{background:#f4e9cc;color:#846523}
+.collection-card[data-grade="珍品"] .gallery-grade{background:#eae4f3;color:#72578f}
+.collection-card:is([data-grade="普通"],[data-grade="普品"]) .gallery-grade{background:#e3eef3;color:#4c7589}
+.upload{padding:16px;margin:16px 0;border:1px dashed #b5c2ad;border-radius:14px;background:#f7f8f2}
+.previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin:8px 0}
+.previews img{max-width:100%;width:100%;max-height:220px;object-fit:contain;border-radius:8px;background:#fff}
+.review-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;margin:7px 0}
+.badge{display:inline-block;background:#e9efe5;border-radius:10px;padding:4px 7px;font-size:.78rem}
+.badge[data-kind=new]{background:#fbe8c8}
+.badge[data-kind=skip]{color:#777;background:#ececea}
+#ocr-raw{white-space:pre-wrap;overflow-wrap:anywhere}
+#entry .primary{margin-top:12px}
+dialog{box-shadow:0 25px 90px #24342c40}
+dialog .actions{margin-top:10px}
+dialog p[role=status]{font-size:.87rem;color:#667469}
+@media(max-width:420px){.review-row{grid-template-columns:minmax(0,1fr) auto}.review-row .badge{grid-row:2}.wrap{width:calc(100% - 24px)}}
