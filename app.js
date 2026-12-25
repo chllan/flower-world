@@ -404,47 +404,167 @@ function parseComments(text, defaultFriend = '', manualAccounts = []) {
   }
   return result;
 }
+// A compact visual projection grouped by account. Internal editable rows stay
+// hidden so existing deduplication and publication behavior are unchanged.
+const reviewExpanded = new Map();
+let reviewEditRows=[],reviewEditDraft=null;
+function reviewButton(text,cls,action,label='') {
+  const button=make('button',text,cls);button.type='button';button.disabled=saving;
+  if(label)button.setAttribute('aria-label',label);
+  button.onclick=action;return button;
+}
+function removeReviewItems(items) {
+  if(saving)return;
+  for(const item of items)item.remove();
+  classify();
+}
+function applyReviewSuggestion(items,suggestion) {
+  if(saving)return;
+  for(const item of items)if(!item.querySelector('.review-flower').value)item.querySelector('.review-flower').value=suggestion;
+  classify();
+}
+function openReviewEdit(items,draft=null) {
+  if(saving||!items.length)return;
+  reviewEditRows=items;reviewEditDraft=draft;
+  const row=items[0],dialog=$('review-edit-dialog');
+  $('known-flowers').replaceChildren(...[...flowers.keys()].map(name=>new Option(name)));
+  $('known-friends').replaceChildren(...friends.map(name=>new Option(name)));
+  const accounts=[...new Set(items.map(item=>exact(item.querySelector('.review-friend').value)))];
+  $('review-edit-title').textContent=items.length>1?'確認花名（'+items.length+' 個帳號）':'編輯待更新項目';
+  $('review-edit-friend-field').hidden=items.length>1;
+  $('review-edit-friend').value=accounts[0]||'';
+  $('review-edit-flower').value=row.querySelector('.review-flower').value||row.dataset.suggestion||'';
+  $('review-edit-source').textContent=items.length>1?'帳號：'+accounts.join('、'):(row.dataset.source||'');
+  $('review-edit-message').textContent='';
+  dialog.showModal();
+  (items.length===1&&!accounts[0]?$('review-edit-friend'):$('review-edit-flower')).focus();
+}
+$('review-edit-form').onsubmit=event=>{
+  event.preventDefault();
+  if(!reviewEditRows.length)return;
+  const flower=canonical($('review-edit-flower').value),friend=exact($('review-edit-friend').value);
+  if(!flower||(reviewEditRows.length===1&&!friend)) {
+    $('review-edit-message').textContent='請確認帳號及花名。';return;
+  }
+  for(const row of reviewEditRows){
+    if(reviewEditRows.length===1)row.querySelector('.review-friend').value=friend;
+    row.querySelector('.review-flower').value=flower;
+  }
+  reviewEditDraft=null;reviewEditRows=[];$('review-edit-dialog').close();classify();
+};
+$('review-edit-cancel').onclick=()=>$('review-edit-dialog').close();
+$('review-edit-dialog').addEventListener('close',()=>{
+  if(reviewEditDraft){reviewEditDraft.remove();reviewEditDraft=null;classify();}
+  reviewEditRows=[];
+});
+function groupByAccount(items) {
+  const groups=new Map();
+  for(const item of items){if(!groups.has(item.friend))groups.set(item.friend,[]);groups.get(item.friend).push(item);}
+  return [...groups].sort((a,b)=>byFriendName(a[0],b[0]));
+}
+function refreshGroupToggle() {
+  const groups=[...$('review-ready-groups').querySelectorAll('details')];
+  $('review-toggle-groups').hidden=groups.length<2;
+  $('review-toggle-groups').textContent=groups.length&&groups.every(group=>group.open)?'收合全部':'展開全部';
+}
+$('review-toggle-groups').onclick=()=>{
+  const groups=[...$('review-ready-groups').querySelectorAll('details')];
+  const open=groups.some(group=>!group.open);
+  for(const group of groups){group.open=open;reviewExpanded.set(group.dataset.account,open);}
+  refreshGroupToggle();
+};
+function reviewFlowerChip(item,skipped=false) {
+  const chip=make('div',undefined,'review-flower-chip'+(item.kind==='new'?' review-chip-new':'')+(skipped?' review-chip-skipped':''));
+  const label=reviewButton(item.name,'review-flower-name',()=>openReviewEdit([item.row]),'編輯 '+item.friend+' 的 '+item.name);
+  if(item.kind==='new')label.append(make('small','新花種','review-chip-tag'));
+  if(skipped)label.append(make('small',item.label,'review-chip-tag'));
+  const remove=reviewButton('×','review-flower-remove',()=>removeReviewItems([item.row]),'移除 '+item.friend+' 的 '+item.name);
+  chip.append(label,remove);return chip;
+}
+function renderReviewOverview(items,counts) {
+  const {additions,skipped,pending}=counts;
+  $('review-add-count').textContent=String(additions);
+  $('review-pending-count').textContent=String(pending);
+  $('review-skip-count').textContent=String(skipped);
+  $('review-skipped-count').textContent=String(skipped);
+  $('review-pending-section').hidden=!pending;
+  $('review-ready-section').hidden=!additions;
+  $('review-skipped').hidden=!skipped;
+  $('review-save-note').textContent=pending?'請先確認或略過 '+pending+' 筆未辨識項目，再儲存。':additions?'':'目前沒有需要新增的持有紀錄。';
+  $('save').disabled=saving||Boolean(pending)||!additions;
+  $('save').textContent=additions?'儲存 '+additions+' 筆新增紀錄':'沒有新增紀錄';
+
+  // Merge an unidentified flower copied from one comment across selected accounts.
+  const pendingGroups=new Map();
+  for(const item of items.filter(item=>item.pending)){
+    const group=item.row.dataset.group,suggestion=item.row.dataset.suggestion;
+    const id=group&&suggestion&&!item.name&&item.friend?JSON.stringify([group,suggestion]):item.row;
+    if(!pendingGroups.has(id))pendingGroups.set(id,[]);pendingGroups.get(id).push(item);
+  }
+  $('review-pending-list').replaceChildren(...[...pendingGroups.values()].map(entries=>{
+    const card=make('div',undefined,'review-pending-item');
+    const first=entries[0],names=[...new Set(entries.map(item=>item.friend||'未指定帳號'))];
+    const suggestion=first.row.dataset.suggestion;
+    const title=make('strong',first.name||suggestion||'未確認花名');
+    const detail=make('small',names.join('、'),'review-pending-accounts');
+    const content=make('div',undefined,'review-pending-content');content.append(title,detail);
+    if(!suggestion&&first.row.dataset.source)content.append(make('small',first.row.dataset.source,'review-pending-source'));
+    const actions=make('div',undefined,'review-pending-actions');
+    if(suggestion&&!first.name&&names.every(n=>n!=='未指定帳號'))actions.append(reviewButton('帶入','review-confirm-button',()=>applyReviewSuggestion(entries.map(e=>e.row),suggestion),'確認花名 '+suggestion));
+    actions.append(reviewButton('編輯','review-text-button',()=>openReviewEdit(entries.map(e=>e.row))),
+      reviewButton('移除','review-text-button review-remove-button',()=>removeReviewItems(entries.map(e=>e.row))));
+    card.append(content,actions);return card;
+  }));
+
+  const ready=groupByAccount(items.filter(item=>!item.pending&&item.kind!=='skip'));
+  $('review-ready-groups').replaceChildren(...ready.map(([friend,entries])=>{
+    const detail=make('details',undefined,'review-account-group');detail.dataset.account=friend;
+    detail.open=reviewExpanded.has(friend)?reviewExpanded.get(friend):ready.length<=5;
+    const summary=make('summary');
+    const accountLabel=make('span',friend,'review-account-name');
+    if(!friends.includes(friend))accountLabel.append(make('small',' 新帳號','review-chip-tag'));
+    summary.append(accountLabel,make('span',entries.length+' 朵','review-account-total'));
+    summary.onclick=()=>reviewExpanded.set(friend,!detail.open);
+    const chips=make('div',undefined,'review-flower-chips');chips.append(...entries.map(item=>reviewFlowerChip(item)));
+    detail.append(summary,chips);
+    detail.ontoggle=()=>{if(detail.isConnected!==false)refreshGroupToggle();};
+    return detail;
+  }));
+  refreshGroupToggle();
+  $('review-skipped-groups').replaceChildren(...groupByAccount(items.filter(item=>!item.pending&&item.kind==='skip')).map(([friend,entries])=>{
+    const group=make('div',undefined,'review-skipped-account');
+    group.append(make('strong',friend),make('small',entries.length+' 筆','review-skipped-total'));
+    const chips=make('div',undefined,'review-flower-chips');chips.append(...entries.map(item=>reviewFlowerChip(item,true)));
+    group.append(chips);return group;
+  }));
+}
 function classify() {
-  const seen = new Set();let additions=0,skipped=0,pending=0;
+  const seen = new Set(),items=[];let additions=0,skipped=0,pending=0;
   for (const row of rows.children) {
     const friend = exact(row.querySelector('.review-friend').value);
     const name = canonical(row.querySelector('.review-flower').value);
-    const known = flowers.get(name);
-    const status = row.querySelector('.badge');
-    const pair=JSON.stringify([friend,name]);
+    const known = flowers.get(name),pair=JSON.stringify([friend,name]);
     const [label,kind] = !friend ? ['待選帳號','skip'] : !name ? ['待確認花名','skip'] :
       seen.has(pair) ? ['重複列','skip'] : known?.owners.has(friend) ? ['好友已擁有','skip'] :
       known ? ['新增持有','add'] : ['新花種（請核對）','new'];
-    status.textContent = label; status.dataset.kind = kind;
-    if(!friend||!name)pending++;else if(kind==='skip')skipped++;else additions++;
-    if(friend && name)seen.add(pair);
+    const status=row.querySelector('.badge');status.textContent=label;status.dataset.kind=kind;
+    const unconfirmed=!friend||!name;
+    if(unconfirmed)pending++;else if(kind==='skip')skipped++;else additions++;
+    if(friend&&name)seen.add(pair);
+    items.push({row,friend,name,label,kind,pending:unconfirmed});
   }
-  $('review').hidden=!rows.children.length;
-  $('jump-review').hidden=!rows.children.length;
+  $('review').hidden=!rows.children.length;$('jump-review').hidden=!rows.children.length;
   $('batch-queue-count').textContent=String(rows.children.length);
   $('target').textContent='共 '+rows.children.length+' 筆｜預計新增 '+additions+' 筆｜跳過 '+skipped+' 筆｜待確認 '+pending+' 筆';
+  renderReviewOverview(items,{additions,skipped,pending});
 }
 function addRow(name='', friend='', source='', suggestion='', group='') {
   const row=make('div',undefined,'batch-review-row');
-  row.dataset.suggestion=suggestion;row.dataset.group=group;
-  const fields=make('div',undefined,'batch-review-fields');
-  function field(labelText,value,cls,list,placeholder) {
-    const label=make('label',labelText);const input=make('input',undefined,cls);
-    input.value=value;input.maxLength=80;input.placeholder=placeholder;input.setAttribute('list',list);
-    input.oninput=classify;label.append(input);fields.append(label);return input;
-  }
-  const friendInput=field('帳號',friend,'review-friend','known-friends','輸入或選擇好友');
-  const flowerInput=field('花名',name,'review-flower','known-flowers','輸入或選擇花名');
-  const flag=make('span',undefined,'badge');const remove=make('button','移除');remove.type='button';
-  remove.onclick=()=>{row.remove();classify();};
-  const actions=make('div',undefined,'batch-row-actions');actions.append(flag);
-  if(suggestion&&!name&&suggestion.length<=80){
-    const use=make('button','帶入文字');use.type='button';
-    use.onclick=()=>{for(const item of [...rows.children])if(item===row||(group&&item.dataset.group===group&&item.dataset.suggestion===suggestion&&!item.querySelector('.review-flower').value))item.querySelector('.review-flower').value=suggestion;classify();};actions.append(use);
-  }
-  actions.append(remove);
-  if(source)row.append(make('small',source,'batch-source'));
-  row.append(fields,actions);rows.append(row);return flowerInput;
+  row.dataset.suggestion=suggestion;row.dataset.group=group;row.dataset.source=source;
+  const friendInput=make('input',undefined,'review-friend');friendInput.value=friend;
+  const flowerInput=make('input',undefined,'review-flower');flowerInput.value=name;
+  const status=make('span',undefined,'badge');
+  row.append(friendInput,flowerInput,status);rows.append(row);return row;
 }
 document.querySelectorAll('[data-view]').forEach(btn => btn.onclick = () => show(btn.dataset.view));
 for (const button of document.querySelectorAll('[data-clear-search]')) {
@@ -598,15 +718,15 @@ $('entry').onsubmit = event => {
   batchPicker.clear();$('manual').value='';
   $('known-flowers').replaceChildren(...[...flowers.keys()].map(name=>new Option(name)));
   $('known-friends').replaceChildren(...friends.map(name=>new Option(name)));
-  $('review-message').textContent='可繼續貼下一則留言，最後再一次儲存。';
+  $('review-message').textContent='';
   classify();$('progress').textContent='這一則已加入 '+entries.length+' 筆；可繼續貼下一則。';
   $('manual').focus();
 };
-$('add-row').onclick=()=>{const input=addRow('','');classify();input.focus();};
-$('skip-unmatched').onclick=()=>{for(const row of [...rows.children])if(!exact(row.querySelector('.review-friend').value)||!exact(row.querySelector('.review-flower').value))row.remove();classify();};
+$('add-row').onclick=()=>{const row=addRow('','');classify();openReviewEdit([row],row);};
+$('skip-unmatched').onclick=()=>{const pending=[...rows.children].filter(row=>!exact(row.querySelector('.review-friend').value)||!exact(row.querySelector('.review-flower').value));if(pending.length&&confirm('確定略過全部 '+pending.length+' 筆未確認項目？'))removeReviewItems(pending);};
 $('back').onclick=()=>{$('entry').scrollIntoView({block:'start'});$('manual').focus();};
 $('jump-review').onclick=()=>{$('review').scrollIntoView({block:'start',behavior:'smooth'});};
-$('clear-review').onclick=()=>{if(confirm('確定清空尚未儲存的待更新清單？')){rows.replaceChildren();classify();$('progress').textContent='已清空待更新清單。';}};
+$('clear-review').onclick=()=>{if(confirm('確定清空尚未儲存的待更新清單？')){rows.replaceChildren();reviewExpanded.clear();classify();$('progress').textContent='已清空待更新清單。';}};
 $('save').onclick=async()=>{
   if(saving || !adminToken)return;
   const parsed=[...rows.children].map(row=>({
@@ -625,11 +745,11 @@ $('save').onclick=async()=>{
   try {
     await publishRecords(records);
     try{saveRecords(records);}catch{}
-    rows.replaceChildren();classify();
+    rows.replaceChildren();reviewExpanded.clear();classify();
     $('progress').textContent='已批次更新 '+new Set(records.map(row=>row.friend)).size+' 位好友，新增 '+records.length+' 筆持有紀錄。';
     load();
   }catch(error){$('review-message').textContent=error.message||'儲存失敗，請重試。';}
-  finally{saving=false;$('review-button').disabled=false;batchPicker.setDisabled(false);for(const field of $('review').querySelectorAll('input,button'))field.disabled=false;}
+  finally{saving=false;$('review-button').disabled=false;batchPicker.setDisabled(false);for(const field of $('review').querySelectorAll('input,button'))field.disabled=false;classify();}
 };
 function showUpdatedFriend(friend, addedCount) {
   load();

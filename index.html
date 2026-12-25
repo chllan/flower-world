@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f7f5ed">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>花花小世界｜好友花種圖鑑</title>
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=multi-account-2"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=tidy-queue-3"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=inline-review-1"></script>
@@ -135,7 +135,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=multi-account-2">
+<link rel="stylesheet" href="./garden-theme.css?v=tidy-queue-3">
 </head>
 <body>
 <header class="top">
@@ -235,12 +235,39 @@ body[data-active-view="stock"] .intro{display:none}
       <p id="progress" role="status"></p>
     </form>
     <section id="review" class="friend-update-card" hidden>
-      <h3>待更新清單</h3><p id="target"></p>
-      <div id="review-rows"></div>
+      <div class="review-heading"><h3>待更新清單</h3><button type="button" id="back" class="review-text-button">繼續貼留言</button></div>
+      <p id="target" class="visually-hidden" role="status"></p>
+      <div class="review-stats" aria-label="待更新統計">
+        <div class="review-stat stat-add"><strong id="review-add-count">0</strong><span>可新增</span></div>
+        <div class="review-stat stat-pending"><strong id="review-pending-count">0</strong><span>待確認</span></div>
+        <div class="review-stat stat-skip"><strong id="review-skip-count">0</strong><span>已擁有／重複</span></div>
+      </div>
+      <section id="review-pending-section" class="review-pending-section" hidden>
+        <div class="review-section-heading"><h4>需要確認</h4><button type="button" id="skip-unmatched" class="review-text-button">略過全部</button></div>
+        <div id="review-pending-list"></div>
+      </section>
+      <section id="review-ready-section" hidden>
+        <div class="review-section-heading"><h4>依帳號查看</h4><button type="button" id="review-toggle-groups" class="review-text-button">展開全部</button></div>
+        <div id="review-ready-groups"></div>
+        <p class="review-small-note">點花名可編輯，× 可移除。</p>
+      </section>
+      <details id="review-skipped" class="review-skipped" hidden><summary>已擁有／重複 <span id="review-skipped-count">0</span> 筆</summary><div id="review-skipped-groups"></div></details>
+      <div id="review-rows" hidden></div>
       <datalist id="known-flowers"></datalist><datalist id="known-friends"></datalist>
-      <button type="button" id="add-row">新增一列</button> <button type="button" id="skip-unmatched">略過未確認列</button>
+      <div class="review-secondary-actions"><button type="button" id="add-row">＋ 手動補一筆</button><button type="button" id="clear-review" class="review-text-button">清空清單</button></div>
+      <p id="review-save-note" class="review-small-note"></p>
       <p id="review-message" role="status"></p>
-      <div class="actions"><button type="button" id="back">繼續貼留言</button><button type="button" id="clear-review">清空清單</button><button class="primary" type="button" id="save">確認並儲存全部</button></div>
+      <button class="primary" type="button" id="save">儲存全部新增</button>
+      <dialog id="review-edit-dialog" class="review-edit-dialog" aria-labelledby="review-edit-title">
+        <h3 id="review-edit-title">編輯待更新項目</h3>
+        <p id="review-edit-source" class="friend-update-help"></p>
+        <form id="review-edit-form">
+          <label id="review-edit-friend-field">遊戲帳號<input id="review-edit-friend" list="known-friends" maxlength="80" autocomplete="off"></label>
+          <label>花名<input id="review-edit-flower" list="known-flowers" maxlength="80" autocomplete="off"></label>
+          <p id="review-edit-message" role="status"></p>
+          <div class="actions"><button type="button" id="review-edit-cancel">取消</button><button type="submit" class="primary">確認</button></div>
+        </form>
+      </dialog>
     </section>
     <details class="friend-management" id="friend-management-panel"><summary>好友管理</summary>      <div class="tools friend-fields"><label>管理好友<select id="friend"><option value="">新增好友</option></select></label>
       <label id="new-field">新好友名稱<input id="new-friend" maxlength="80" placeholder="新增好友才填寫"></label></div>
