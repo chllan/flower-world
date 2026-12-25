@@ -9,12 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=account-abbr-4"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=recall-picker-10"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=inline-review-1"></script>
 <script defer src="./garden-ui.js?v=refined-garden-4"></script>
-<script defer src="./friend-reports.js?v=report-alert-6"></script>
+<script defer src="./friend-reports.js?v=recent-flowers-8"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
 .flower-card-button img{width:42px;height:42px;object-fit:cover}
@@ -138,7 +138,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=report-alert-6">
+<link rel="stylesheet" href="./garden-theme.css?v=recall-picker-9">
 </head>
 <body>
 <header class="top">
@@ -240,7 +240,7 @@ body[data-active-view="stock"] .intro{display:none}
       <div class="account-picker" id="batch-account-picker">
         <label>搜尋遊戲帳號<input id="batch-account-search" type="search" placeholder="輸入部分暱稱或數字…" autocomplete="off"></label>
         <div id="batch-account-results" class="account-results"></div>
-        <div id="batch-account-recent" class="account-recent"></div>
+        
         <div class="account-picked-title"><strong>已選帳號 <span id="batch-account-count">0</span></strong><button id="batch-account-clear" type="button" hidden>清空</button></div>
         <div id="batch-account-selected" class="account-chips"></div>
         <p class="friend-update-help">勾選的帳號會套用這一則留言的所有花名；若不同帳號有不同的花，請分開加入。</p>
@@ -249,13 +249,23 @@ body[data-active-view="stock"] .intro{display:none}
       <p id="progress" role="status"></p>
       <button id="batch-remember-alias" class="review-text-button" type="button" hidden>記住簡稱</button>
     </form>
+    <details id="report-featured-panel" class="friend-update-card">
+      <summary>近期召回花種設定 <span id="report-recall-saved-count"></span></summary>
+      <p class="friend-update-help">勾選當期召回的花，儲存後會出現在好友回報頁最前面。新加入花冊的花種會自動出現，不必另外勾選。</p>
+      <label>搜尋召回花種<input id="report-recall-search" type="search" placeholder="輸入部分花名…" autocomplete="off"></label>
+      <div id="report-recall-results" class="report-recall-results"></div>
+      <div class="account-picked-title"><strong>已選召回 <span id="report-recall-count">0</span></strong><button type="button" id="report-recall-clear" hidden>清空</button></div>
+      <div id="report-recall-selected" class="report-quick-list report-recall-selected"></div>
+      <button type="button" id="report-featured-save" class="primary" disabled>儲存召回清單</button>
+      <p id="report-featured-status" role="status"></p>
+    </details>
     <details id="account-alias-panel" class="friend-update-card account-alias-panel">
       <summary>帳號簡稱設定 <span id="account-alias-count"></span></summary>
       <p class="friend-update-help">設定好友自己常用的簡稱，可對應一個或多個遊戲帳號。只儲存在目前裝置。</p>
       <label>留言中的簡稱<input id="account-alias-name" maxlength="60" placeholder="例如：嵐、八千" autocomplete="off"></label>
       <div class="account-picker" id="alias-account-picker">
         <label>搜尋對應的遊戲帳號<input id="alias-account-search" type="search" placeholder="輸入部分暱稱…" autocomplete="off"></label>
-        <div id="alias-account-results" class="account-results"></div><div id="alias-account-recent" class="account-recent"></div>
+        <div id="alias-account-results" class="account-results"></div>
         <div class="account-picked-title"><strong>已選帳號 <span id="alias-account-count">0</span></strong><button id="alias-account-clear" type="button" hidden>清空</button></div><div id="alias-account-selected" class="account-chips"></div>
       </div>
       <button id="account-alias-save" type="button" class="primary">儲存簡稱對照</button><p id="account-alias-status" role="status"></p>
@@ -280,7 +290,6 @@ body[data-active-view="stock"] .intro{display:none}
       </section>
       <details id="review-skipped" class="review-skipped" hidden><summary>已擁有／重複 <span id="review-skipped-count">0</span> 筆</summary><div id="review-skipped-groups"></div></details>
       <div id="review-rows" hidden></div>
-      <datalist id="known-flowers"></datalist><datalist id="known-friends"></datalist>
       <div class="review-secondary-actions"><button type="button" id="add-row">＋ 手動補一筆</button><button type="button" id="clear-review" class="review-text-button">清空清單</button></div>
       <p id="review-save-note" class="review-small-note"></p>
       <p id="review-message" role="status"></p>
@@ -289,8 +298,20 @@ body[data-active-view="stock"] .intro{display:none}
         <h3 id="review-edit-title">編輯待更新項目</h3>
         <p id="review-edit-source" class="friend-update-help"></p>
         <form id="review-edit-form">
-          <label id="review-edit-friend-field">遊戲帳號<input id="review-edit-friend" list="known-friends" maxlength="80" autocomplete="off"></label>
-          <label>花名<input id="review-edit-flower" list="known-flowers" maxlength="80" autocomplete="off"></label>
+          <div id="review-edit-friend-field" class="review-swipe-field">
+            <label>遊戲帳號<input id="review-edit-friend" maxlength="80" autocomplete="off" autocapitalize="off" placeholder="搜尋遊戲帳號"></label>
+            <div id="review-edit-friend-choices" class="review-swipe-choices" hidden>
+              <div class="review-swipe-top"><span id="review-edit-friend-count" aria-live="polite"></span><span class="review-swipe-hint" aria-hidden="true">左右滑動 ›</span></div>
+              <div id="review-edit-friend-track" class="review-swipe-track" role="group" aria-label="符合的遊戲帳號"></div>
+            </div>
+          </div>
+          <div class="review-swipe-field">
+            <label>花名<input id="review-edit-flower" maxlength="80" autocomplete="off" placeholder="輸入花名關鍵字"></label>
+            <div id="review-edit-flower-choices" class="review-swipe-choices" hidden>
+              <div class="review-swipe-top"><span id="review-edit-flower-count" aria-live="polite"></span><span class="review-swipe-hint" aria-hidden="true">左右滑動 ›</span></div>
+              <div id="review-edit-flower-track" class="review-swipe-track" role="group" aria-label="符合的花名"></div>
+            </div>
+          </div>
           <p id="review-edit-message" role="status"></p>
           <div class="actions"><button type="button" id="review-edit-cancel">取消</button><button type="submit" class="primary">確認</button></div>
         </form>
@@ -321,12 +342,24 @@ body[data-active-view="stock"] .intro{display:none}
       <div class="account-picker" id="report-account-picker">
         <label>搜尋我的遊戲帳號<input id="report-account-search" type="search" placeholder="輸入部分暱稱或數字…" autocomplete="off"></label>
         <div id="report-account-results" class="account-results"></div>
-        <div id="report-account-recent" class="account-recent"></div>
+        
         <div class="account-picked-title"><strong>已選帳號 <span id="report-account-count">0</span></strong><button type="button" id="report-account-clear" hidden>清空</button></div>
         <div id="report-account-selected" class="account-chips"></div>
         <p class="friend-update-help">可勾選多個帳號一起回報相同花種；不同花種請分次回報。</p>
       </div>
-      <label>搜尋本次新增的花種<input id="report-search" type="search" placeholder="輸入花名關鍵字" autocomplete="off"></label>
+      <section id="report-quick" class="report-quick" aria-label="近期花花快速選擇">
+        <h3>近期花花</h3>
+        <p class="friend-update-help" id="report-quick-status"></p>
+        <div id="report-quick-featured" class="report-quick-group" hidden>
+          <h4>近期召回</h4>
+          <div id="report-quick-featured-list" class="report-quick-list"></div>
+        </div>
+        <div id="report-quick-new" class="report-quick-group" hidden>
+          <h4>最近新增</h4>
+          <div id="report-quick-new-list" class="report-quick-list"></div>
+        </div>
+      </section>
+      <label>搜尋其他花種<input id="report-search" type="search" placeholder="輸入花名關鍵字" autocomplete="off"></label>
       <div id="report-search-results" class="report-search-results"></div>
       <h3>本次回報 <span id="report-selected-count"></span></h3>
       <div id="report-selected" class="report-chips"></div>

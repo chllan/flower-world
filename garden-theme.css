@@ -445,3 +445,66 @@ button, input, select, textarea {
   font-size:.85rem; text-decoration:underline; text-underline-offset:3px;
 }
 #report-key-text {min-height:42px; resize:vertical; width:100%; box-sizing:border-box;}
+
+
+/* In-page candidate picker, horizontal native scrolling on touch screens. */
+.review-edit-dialog {
+  max-height:min(90dvh,calc(var(--review-visible-height,100dvh) - 18px));
+  overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain;
+}
+.review-swipe-field {min-width:0; margin-bottom:12px;}
+.review-edit-dialog .review-swipe-field label {margin-bottom:0;}
+.review-swipe-field[hidden], .review-swipe-choices[hidden],
+.review-swipe-track[hidden], .review-swipe-hint[hidden] {display:none!important;}
+.review-swipe-choices {min-width:0; margin-top:7px;}
+.review-swipe-top {
+  display:flex; justify-content:space-between; align-items:center; gap:8px;
+  color:#687c61; font-size:.76rem; line-height:1.4; margin:0 0 4px;
+}
+.review-swipe-hint {flex:none; white-space:nowrap;}
+.review-swipe-track {
+  display:flex; flex-wrap:nowrap; align-items:center; gap:7px;
+  max-width:100%; min-width:0; overflow-x:auto; overflow-y:hidden;
+  overscroll-behavior-x:contain; touch-action:pan-x;
+  -webkit-overflow-scrolling:touch; scrollbar-width:thin;
+  padding:3px 3px 7px; scroll-padding-inline:3px;
+}
+.review-swipe-track .review-swipe-option {
+  display:inline-flex; align-items:center; flex:0 0 auto; max-width:none;
+  white-space:nowrap; min-height:40px; padding:7px 12px;
+  background:#f0f4eb; border:1px solid #d3dfcc; border-radius:18px;
+  color:#486343; font-size:.87rem; font-weight:600;
+}
+.review-swipe-track .review-swipe-option[aria-pressed="true"] {
+  color:#355238; border-color:#7b9870; background:#e3eddc;
+}
+@media (max-width:480px) {
+  .review-edit-dialog {padding:15px 17px;}
+}
+
+
+/* Recent catalog releases and administrator-curated event/recall choices. */
+.report-quick { margin:2px 0 16px; padding:12px; border-radius:14px;
+  background:#f5f7ef; border:1px solid #dce5d4; }
+.report-quick[hidden],.report-quick-group[hidden] {display:none!important;}
+.friend-update-card .report-quick h3 {margin:0;color:#405b3e;font-size:1rem;}
+.report-quick .friend-update-help {margin:4px 0 9px;font-size:.8rem;}
+.report-quick-group+.report-quick-group:not([hidden]) {margin-top:10px;padding-top:9px;border-top:1px solid #dce5d4;}
+.report-quick-group h4 {margin:0 0 6px;color:#576d50;font-size:.84rem;font-weight:650;}
+.report-quick-group h4 span {font-weight:400;color:#778470;font-size:.72rem;margin-left:5px;}
+.report-quick-list {display:flex; flex-wrap:wrap; gap:6px;}
+.report-quick-list button {min-height:38px;padding:6px 10px;border:1px solid #d1dec8;
+  border-radius:12px;background:#fffefa;color:#455f40;font-size:.85rem;font-weight:550;
+  max-width:100%;overflow-wrap:anywhere;line-height:1.35;}
+.report-quick-list button[aria-pressed=true] {background:#dcebd4;border-color:#91ab81;color:#355632;font-weight:650;}
+.report-quick-list button:disabled {opacity:.65;}
+#report-featured-panel summary {font-weight:650;color:#435d3e;}
+
+
+/* Administrator's multi-selection recall picker. */
+#report-featured-panel #report-recall-saved-count {font-size:.85rem;font-weight:500;color:#6f8067;}
+.report-recall-results {display:flex;flex-wrap:wrap;gap:7px;max-height:184px;overflow-y:auto;margin:5px 0 10px;}
+.report-recall-results button {min-height:38px;padding:7px 12px;font-size:.86rem;max-width:100%;overflow-wrap:anywhere;}
+.report-recall-results button[aria-pressed=true],.report-recall-selected button {background:#e3eddb;color:#355932;border-color:#b8c9af;}
+.report-recall-selected {min-height:35px;margin:7px 0 14px;}
+#report-featured-save {width:100%;min-height:44px;}

@@ -289,13 +289,12 @@ function scanKnown(text, lookup) {
   }
   return matches;
 }
-// Account search does not depend on LINE sender information. Recent combinations
-// are kept in the current page only and are recorded only after the user submits.
+// Account search does not depend on LINE sender information.
 function createAccountPicker(prefix,onChange=()=>{}) {
   const searchField=$(prefix+'-search'),results=$(prefix+'-results');
   const selectedBox=$(prefix+'-selected'),count=$(prefix+'-count'),clearButton=$(prefix+'-clear');
-  const recentBox=$(prefix+'-recent'),selected=new Set();
-  let recent=[],disabled=false;
+  const selected=new Set();
+  let disabled=false;
   function render() {
     for(const name of selected)if(!friends.includes(name))selected.delete(name);
     const term=key(searchField.value);
@@ -321,24 +320,7 @@ function createAccountPicker(prefix,onChange=()=>{}) {
       return button;
     }));
     if(!selected.size)selectedBox.append(make('small','尚未選擇帳號。','friend-update-help'));
-    const validRecent=recent.map(group=>group.filter(name=>friends.includes(name))).filter(group=>group.length);
-    recentBox.replaceChildren();
-    if(validRecent.length){
-      recentBox.append(make('small','本次最近使用','account-recent-title'));
-      for(const group of validRecent){
-        const button=make('button',group.join(' ＋ '),'account-recent-button');button.type='button';button.disabled=disabled;
-        button.onclick=()=>{if(disabled)return;selected.clear();group.forEach(n=>selected.add(n));searchField.value='';render();onChange();};
-        recentBox.append(button);
-      }
-    }
     searchField.disabled=disabled;
-  }
-  function remember(group=[...selected]){
-    const names=[...new Set(group)].filter(name=>friends.includes(name));
-    if(!names.length)return;
-    const id=JSON.stringify(names.slice().sort());
-    recent=[names,...recent.filter(g=>JSON.stringify(g.slice().sort())!==id)].slice(0,6);
-    render();
   }
   function clear(){selected.clear();searchField.value='';render();onChange();}
   searchField.oninput=render;
@@ -353,7 +335,7 @@ function createAccountPicker(prefix,onChange=()=>{}) {
   clearButton.onclick=clear;
   document.addEventListener('flower-collection-updated',()=>{render();onChange();});
   render();
-  return {names:()=>[...selected],render,remember,clear,
+  return {names:()=>[...selected],render,clear,
     suggest(term){searchField.value=term;render();},
     setNames(names){selected.clear();names.filter(name=>friends.includes(name)).forEach(name=>selected.add(name));searchField.value='';render();onChange();},
     remove(name){selected.delete(name);render();onChange();},
@@ -541,12 +523,55 @@ function applyReviewSuggestion(items,suggestion) {
   for(const item of items)if(!item.querySelector('.review-flower').value)item.querySelector('.review-flower').value=suggestion;
   classify();
 }
+// A real, touch-scrollable candidate strip makes iOS datalist limits irrelevant.
+function reviewChoiceMatches(kind,raw){
+  const term=key(raw);
+  const aliasMatches=kind==='friend'&&term?new Set(resolveAccountToken(raw)?.accounts||[]):new Set();
+  const candidates=kind==='friend'?friends:[...flowers.keys()];
+  const rank=name=>key(name)===term?0:key(name).startsWith(term)?1:key(name).includes(term)?2:3;
+  return candidates.filter(name=>!term||(kind==='friend'?(key(name).includes(term)||aliasMatches.has(name)):flowerMatches(name,term)))
+    .sort((a,b)=>rank(a)-rank(b)||(kind==='friend'?byFriendName(a,b):byName(a,b)));
+}
+function renderReviewChoices(kind){
+  const prefix='review-edit-'+kind,input=$(prefix),panel=$(prefix+'-choices'),track=$(prefix+'-track');
+  if(kind==='friend'&&$('review-edit-friend-field').hidden)return;
+  $('review-edit-'+(kind==='friend'?'flower':'friend')+'-choices').hidden=true;
+  panel.hidden=false;
+  const matches=reviewChoiceMatches(kind,input.value);
+  const label=kind==='friend'?'帳號':'花名';
+  $(prefix+'-count').textContent=matches.length?'找到 '+matches.length+' 個'+label:'沒有符合的'+label;
+  panel.querySelector('.review-swipe-hint').hidden=matches.length<2;
+  track.replaceChildren(...matches.map(name=>{
+    const button=make('button',name,'review-swipe-option');button.type='button';
+    button.setAttribute('aria-pressed',String(exact(input.value)===name));
+    button.onclick=()=>{
+      input.value=name;
+      input.blur();
+      $('review-edit-message').textContent='';
+      renderReviewChoices(kind);
+    };
+    return button;
+  }));
+  track.hidden=!matches.length;
+  track.scrollLeft=0;
+}
+for(const kind of ['friend','flower']){
+  const input=$('review-edit-'+kind);
+  input.addEventListener('focus',()=>renderReviewChoices(kind));
+  input.addEventListener('input',event=>{if(!event.isComposing)renderReviewChoices(kind);});
+  input.addEventListener('compositionend',()=>renderReviewChoices(kind));
+}
+// Safari's onscreen keyboard may not resize the layout viewport. Keep the
+// dialog scrollable within the visible height while editing.
+function fitReviewDialog(){
+  const dialog=$('review-edit-dialog');
+  if(dialog.open&&window.visualViewport)dialog.style.setProperty('--review-visible-height',window.visualViewport.height+'px');
+}
+if(window.visualViewport)window.visualViewport.addEventListener('resize',fitReviewDialog);
 function openReviewEdit(items,draft=null) {
   if(saving||!items.length)return;
   reviewEditRows=items;reviewEditDraft=draft;
   const row=items[0],dialog=$('review-edit-dialog');
-  $('known-flowers').replaceChildren(...[...flowers.keys()].map(name=>new Option(name)));
-  $('known-friends').replaceChildren(...friends.map(name=>new Option(name)));
   const accounts=[...new Set(items.map(item=>exact(item.querySelector('.review-friend').value)))];
   $('review-edit-title').textContent=items.length>1?'確認花名（'+items.length+' 個帳號）':'編輯待更新項目';
   $('review-edit-friend-field').hidden=items.length>1;
@@ -555,7 +580,10 @@ function openReviewEdit(items,draft=null) {
   $('review-edit-source').textContent=items.length>1?'帳號：'+accounts.join('、'):(row.dataset.source||'');
   $('review-edit-message').textContent='';
   dialog.showModal();
-  (items.length===1&&!accounts[0]?$('review-edit-friend'):$('review-edit-flower')).focus();
+  const kind=items.length===1&&!accounts[0]?'friend':'flower';
+  renderReviewChoices(kind);
+  $('review-edit-'+kind).focus();
+  fitReviewDialog();
 }
 $('review-edit-form').onsubmit=event=>{
   event.preventDefault();
@@ -574,6 +602,9 @@ $('review-edit-cancel').onclick=()=>$('review-edit-dialog').close();
 $('review-edit-dialog').addEventListener('close',()=>{
   if(reviewEditDraft){reviewEditDraft.remove();reviewEditDraft=null;classify();}
   reviewEditRows=[];
+  $('review-edit-friend-choices').hidden=true;
+  $('review-edit-flower-choices').hidden=true;
+  $('review-edit-dialog').style.removeProperty('--review-visible-height');
 });
 function groupByAccount(items) {
   const groups=new Map();
@@ -884,10 +915,7 @@ $('entry').onsubmit = event => {
   }
   const group=String(++batchGroup);
   for(const item of entries)addRow(item.flower,item.friend,item.flower?'' :item.source,item.suggestion,group);
-  batchPicker.remember(selected.length?selected:[...new Set(entries.map(item=>item.friend))]);
   batchPicker.clear();$('manual').value='';
-  $('known-flowers').replaceChildren(...[...flowers.keys()].map(name=>new Option(name)));
-  $('known-friends').replaceChildren(...friends.map(name=>new Option(name)));
   $('review-message').textContent='';
   classify();$('progress').textContent='這一則已加入 '+entries.length+' 筆；可繼續貼下一則。';
   $('manual').focus();
@@ -1098,7 +1126,7 @@ $('admin-logout').onclick = () => {
 };
 
 const sharedApi = FLOWER_API + '/contents/flower-shared-data.json';
-const emptyShared = () => ({version:1, records:[], replacedFriends:[], flowerRenames:new Map(), flowerGrades:new Map(), stockCorrections:[]});
+const emptyShared = () => ({version:1, records:[], replacedFriends:[], flowerRenames:new Map(), flowerGrades:new Map(), stockCorrections:[], flowerAddedOrder:[], reportFeaturedFlowers:null});
 let sharedData = emptyShared();
 const seedRecords = [
   ...seed.friends.map(friend => ({friend, flower:''})),
@@ -1193,7 +1221,12 @@ function parseShared(data) {
         typeof entry[2] !== 'string' || !/^[A-Za-z0-9+/]{512}$/.test(entry[2]))) {
     throw new Error('共用辨識修正的格式有誤。');
   }
-  return {version:1, records:data.records, replacedFriends:replacedFriends.map(exact), flowerRenames, flowerGrades, stockCorrections};
+  // Older shared files have neither optional field. Ignore malformed optional metadata
+  // instead of making the original flower collection unreadable.
+  const safeNames=(value,max)=>Array.isArray(value)?[...new Set(value.filter(name=>typeof name==='string'&&name.trim()&&name.length<=80).map(exact))].slice(0,max):[];
+  const flowerAddedOrder=safeNames(data.flowerAddedOrder,10000);
+  const reportFeaturedFlowers=Array.isArray(data.reportFeaturedFlowers)?safeNames(data.reportFeaturedFlowers,60):null;
+  return {version:1, records:data.records, replacedFriends:replacedFriends.map(exact), flowerRenames, flowerGrades, stockCorrections, flowerAddedOrder, reportFeaturedFlowers};
 }
 
 async function refreshShared() {
@@ -1221,6 +1254,98 @@ async function refreshShared() {
   }
 }
 
+// Prior snapshots do not have exact creation dates. Seed flowers are the old baseline;
+// shared records and grade entries retain their order of first appearance. Once a
+// new version is published, retain a stable separate insertion order for new names.
+function catalogAddedOrder(data){
+  const normalize=name=>flowerAlias(name,data.flowerRenames);
+  const base=new Set(Object.keys(seed.flowers).map(normalize));
+  const gradeNames=[...data.flowerGrades.keys()].map(normalize);
+  const graded=new Set(gradeNames);
+  const recordNames=[...new Set(data.records.map(row=>row.flower).filter(Boolean).map(normalize))];
+  const renamed=[...data.flowerRenames.values()].map(normalize);
+  const present=new Set([...recordNames,...gradeNames,...renamed]);
+  const legacy=[...recordNames.filter(name=>!graded.has(name)),...gradeNames,...renamed];
+  return [...new Set([...(data.flowerAddedOrder||[]).map(normalize),...legacy])]
+    .filter(name=>name&&!base.has(name)&&present.has(name));
+}
+// Recall flowers are explicitly chosen by the administrator. The independent
+// catalog insertion order automatically supplies newly recorded flower types.
+function reportQuickFlowerLists(){
+  const featured=[...new Set((sharedData.reportFeaturedFlowers??[]).map(canonical))]
+    .filter(name=>flowers.has(name));
+  const featuredSet=new Set(featured);
+  const recent=catalogAddedOrder(sharedData).reverse().filter(name=>flowers.has(name)&&!featuredSet.has(name)).slice(0,5);
+  return {featured,recent};
+}
+const recallSearch=$('report-recall-search');
+const recallSelection=new Set();
+let recallDirty=false,recallSaving=false;
+function renderRecallPicker(){
+  const active=$('report-featured-panel').open;
+  const term=key(recallSearch.value);
+  const results=$('report-recall-results'),selectedBox=$('report-recall-selected');
+  const saved=reportQuickFlowerLists().featured.length;
+  $('report-recall-saved-count').textContent=saved?'（'+saved+'）':'';
+  if(!active)return;
+  const choices=term?[...flowers.keys()].filter(name=>flowerMatches(name,term)).sort((a,b)=>{
+    const x=key(a),y=key(b);
+    return Number(y===term)-Number(x===term)||Number(y.startsWith(term))-Number(x.startsWith(term))||byName(a,b);
+  }):[];
+  results.replaceChildren();
+  if(!term)results.append(make('small','輸入關鍵字搜尋花冊中的舊花。','friend-update-help'));
+  else if(!choices.length)results.append(make('small','找不到符合的花種。','friend-update-help'));
+  for(const name of choices){
+    const chosen=recallSelection.has(name);
+    const button=make('button',(chosen?'✓ ':'＋ ')+name,'report-recall-choice');button.type='button';
+    button.setAttribute('aria-pressed',String(chosen));button.disabled=recallSaving||(!chosen&&recallSelection.size>=60);
+    button.onclick=()=>{if(button.disabled)return;if(chosen)recallSelection.delete(name);else recallSelection.add(name);recallDirty=true;renderRecallPicker();};
+    results.append(button);
+  }
+  selectedBox.replaceChildren(...[...recallSelection].map(name=>{
+    const button=make('button',name+' ×','report-recall-chip');button.type='button';button.disabled=recallSaving;
+    button.setAttribute('aria-label','移除召回花種 '+name);
+    button.onclick=()=>{if(recallSaving)return;recallSelection.delete(name);recallDirty=true;renderRecallPicker();};return button;
+  }));
+  if(!recallSelection.size)selectedBox.append(make('small','尚未勾選召回花種。','friend-update-help'));
+  $('report-recall-count').textContent=String(recallSelection.size);
+  $('report-recall-clear').hidden=!recallSelection.size;
+  $('report-recall-clear').disabled=recallSaving;
+  recallSearch.disabled=recallSaving;
+  $('report-featured-save').disabled=!recallDirty||recallSaving;
+}
+function refreshRecallPicker(){
+  if(!recallDirty&&!recallSaving){
+    recallSelection.clear();
+    reportQuickFlowerLists().featured.forEach(name=>recallSelection.add(name));
+  }
+  renderRecallPicker();
+}
+recallSearch.addEventListener('input',event=>{if(!event.isComposing)renderRecallPicker();});
+recallSearch.addEventListener('compositionend',renderRecallPicker);
+$('report-recall-clear').onclick=()=>{
+  if(recallSaving||!recallSelection.size)return;
+  recallSelection.clear();recallDirty=true;renderRecallPicker();
+};
+$('report-featured-panel').addEventListener('toggle',refreshRecallPicker);
+document.addEventListener('flower-collection-updated',refreshRecallPicker);
+document.addEventListener('flower-admin-updated',()=>{
+  if(!adminToken){recallDirty=false;recallSearch.value='';refreshRecallPicker();$('report-featured-status').textContent='';}
+});
+$('report-featured-save').onclick=async()=>{
+  if(!adminToken||saving||sharedWriting||recallSaving||!recallDirty)return;
+  const status=$('report-featured-status');
+  const names=[...new Set([...recallSelection].map(canonical))];
+  if(names.length>60){status.textContent='最多設定 60 朵召回花種。';return;}
+  const unknown=names.filter(name=>!flowers.has(name));
+  if(unknown.length){status.textContent='花冊尚未收錄：'+unknown.join('、')+'。請移除或修正。';return;}
+  recallSaving=true;renderRecallPicker();status.textContent='正在發布…';
+  try{
+    await publishRecords([],{reportFeaturedFlowers:names});
+    recallDirty=false;recallSearch.value='';load();status.textContent='已更新所有好友的召回清單。';
+  }catch(error){status.textContent=error.message||'無法儲存，請重試。';}
+  finally{recallSaving=false;refreshRecallPicker();}
+};
 function serializeShared(data) {
   return JSON.stringify({...data, flowerRenames:[...data.flowerRenames], flowerGrades:[...data.flowerGrades]});
 }
@@ -1253,7 +1378,7 @@ async function publishRecords(extra = [], edit) {
         throw new Error('無法讀取 GitHub 資料，請確認權杖和 repo 權限。');
       }
       const replacedFriends = new Set(remote.replacedFriends);
-      const metadataOnly = !edit?.oldName && (edit?.cardName || edit?.mergeStockCorrections);
+      const metadataOnly = !edit?.oldName && (edit?.cardName || edit?.mergeStockCorrections || Array.isArray(edit?.reportFeaturedFlowers));
       let records = metadataOnly ? remote.records : effectiveRecords(remote, readRecords(), extra);
       const flowerRenames = edit?.oldName ? applyFlowerRename(remote, records, edit) : remote.flowerRenames;
       if (edit?.friend) {
@@ -1271,8 +1396,13 @@ async function publishRecords(extra = [], edit) {
       const stockCorrections = edit?.mergeStockCorrections
         ? edit.mergeStockCorrections(remote.stockCorrections)
         : remote.stockCorrections;
-      const data = {version:1, records, replacedFriends:[...replacedFriends], flowerRenames, flowerGrades, stockCorrections};
+      const reportFeaturedFlowers=Array.isArray(edit?.reportFeaturedFlowers)?edit.reportFeaturedFlowers:remote.reportFeaturedFlowers;
+      const normalizedFeatured=reportFeaturedFlowers===null?null:
+        [...new Set(reportFeaturedFlowers.map(name=>flowerAlias(name,flowerRenames)))];
+      const data = {version:1, records, replacedFriends:[...replacedFriends], flowerRenames, flowerGrades, stockCorrections,
+        flowerAddedOrder:catalogAddedOrder(remote),reportFeaturedFlowers:normalizedFeatured};
       if (edit?.oldName) data.records = effectiveRecords(data, []);
+      data.flowerAddedOrder=catalogAddedOrder(data);
       const response = await fetch(sharedApi, {
         method:'PUT',
         headers:{...headers,'Content-Type':'application/json'},

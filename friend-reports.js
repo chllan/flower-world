@@ -58,10 +58,37 @@
   }
   const picker=createAccountPicker('report-account',()=>refreshSelection());
   const missingFor=(name,accounts)=>accounts.some(account=>!flowers.get(name)?.owners.has(account));
+  function renderQuickFlowers(accounts){
+    const lists=reportQuickFlowerLists(),valid=accounts.length>0;
+    const allCount=lists.featured.length+lists.recent.length;
+    let shown=0;
+    for(const group of ['featured','new']){
+      const names=(group==='featured'?lists.featured:lists.recent)
+        .filter(name=>!valid||missingFor(name,accounts));
+      const box=$('report-quick-'+group),list=$('report-quick-'+group+'-list');
+      box.hidden=!names.length;shown+=names.length;
+      list.replaceChildren(...names.map(name=>{
+        const chosen=selected.has(name);
+        const missing=valid?accounts.filter(account=>!flowers.get(name).owners.has(account)).length:0;
+        const button=make('button',(chosen?'✓ ':'')+name+(accounts.length>1?'（'+missing+'）':''),'report-quick-choice');
+        button.type='button';button.setAttribute('aria-pressed',String(chosen));
+        button.disabled=!valid||submitting||(!chosen&&selected.size>=20);
+        button.onclick=()=>{
+          if(button.disabled)return;
+          if(chosen)selected.delete(name);else if(selected.size<20)selected.add(name);
+          refreshSelection();
+        };
+        return button;
+      }));
+    }
+    $('report-quick').hidden=!allCount;
+    $('report-quick-status').textContent=!allCount?'':!valid?'選好遊戲帳號即可勾選。':!shown?'已選帳號皆擁有這些近期花種。':'點選花名即可加入回報。';
+  }
   function refreshSelection() {
     const accounts=picker.names(),valid=Boolean(accounts.length);
     if(!valid&&!submitting)selected.clear();
     for(const name of selected)if(!flowers.has(name)||(valid&&!missingFor(name,accounts)))selected.delete(name);
+    renderQuickFlowers(accounts);
     const term=key(search.value);
     const candidates=valid && term ? [...flowers.keys()].filter(name=>flowerMatches(name,term)&&
       missingFor(name,accounts)&&!selected.has(name)).slice(0,18) : [];
@@ -93,7 +120,6 @@
     // The existing backend continues to accept one account per request.
     // Keep unsent accounts and selected flowers if a later request fails.
     try{
-      picker.remember(accounts);
       for(const friend of accounts){
         const result=await request('',{version:1,friend,flowers:names});
         if(!Number.isInteger(result.pending)||!Number.isInteger(result.owned))throw Error('無法確認回報結果，請稍後重試。');
