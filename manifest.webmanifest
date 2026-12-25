@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "花花小世界",
+  "short_name": "花花小世界",
+  "description": "查找好友收藏的花種，快速回報及管理花冊。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5ed",
+  "theme_color": "#f7f5ed",
+  "icons": [
+    {
+      "src": "./flower-app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./flower-app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
