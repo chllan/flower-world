@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="花花小世界，查找好友收藏的花種。">
 <meta name="theme-color" content="#f7f5ed">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>花花小世界｜好友花種圖鑑</title>
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=compact-garden-3"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=refined-garden-4"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=compact-garden-3"></script>
-<script defer src="./garden-ui.js?v=1"></script>
+<script defer src="./garden-ui.js?v=refined-garden-4"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
 .flower-card-button img{width:42px;height:42px;object-fit:cover}
@@ -134,7 +134,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=compact-garden-3">
+<link rel="stylesheet" href="./garden-theme.css?v=refined-garden-4">
 </head>
 <body>
 <header class="top">
@@ -170,26 +170,28 @@ body[data-active-view="stock"] .intro{display:none}
   <p id="shared-status" role="status"></p>
   <p id="connection" role="status">正在載入花冊…</p>
   <section id="catalog" class="page" data-query-mode="flower" hidden>
-    <div class="catalog-topline"><h2 id="query-heading">搜尋花名</h2><span id="query-caption">查找好友收藏的花</span></div>
-    <div class="query-tabs" aria-label="查詢方式">
-      <button type="button" data-query="flower" aria-pressed="true">搜尋花名</button>
-      <button type="button" data-query="friend" aria-pressed="false">查詢好友</button>
-    </div>
+    <div class="catalog-topline"><h2 id="query-heading">搜花名</h2><span id="query-caption">查看擁有者</span></div>
     <div class="tools">
       <div class="flower-search">
-        <label for="search">搜尋花名</label>
+        <label for="search" class="visually-hidden">搜尋花名</label>
         <div class="flower-search-box">
-          <input id="search" type="search" placeholder="輸入花名，例如：滿天星">
+          <input id="search" type="search" placeholder="輸入花名…">
           <button type="button" data-clear-search="search" aria-label="清除搜尋花名文字">×</button>
         </div>
       </div>
-      <div class="friend-filter">
-        <label>選擇好友<select id="filter"><option value="">所有好友</option></select></label>
-        <label>搜尋好友<input id="friend-filter-search" type="search" placeholder="輸入部分名字" autocomplete="off"></label>
+      <div class="friend-filter" hidden>
+        <label hidden>選擇好友<select id="filter"><option value="">所有好友</option></select></label>
+        <label for="friend-filter-search" class="visually-hidden">搜尋好友</label>
+        <div class="flower-search-box">
+          <input id="friend-filter-search" type="search" placeholder="輸入好友名稱…" autocomplete="off" aria-controls="friend-results">
+          <button type="button" data-clear-search="friend-filter-search" aria-label="清除搜尋好友文字">×</button>
+        </div>
         <span id="friend-filter-status" role="status"></span>
+        <div id="friend-results" aria-label="好友搜尋結果" class="friend-results"></div>
       </div>
       <div class="grade-filter"><span id="catalog-grade-label">品級</span><select aria-labelledby="catalog-grade-label" id="catalog-grade"><option value="">全部品級</option><option>仙品</option><option>華品</option><option>珍品</option><option>普通</option><option>凡品</option><option value="ungraded">未分類</option></select><div class="grade-options" role="group" aria-labelledby="catalog-grade-label" hidden></div></div>
     </div>
+    <div id="catalog-results">
     <div class="catalog-view-options">
       <label>顯示方式<select id="layout"><option value="cards">收藏卡片</option><option value="list">持有人清單</option><option value="matrix">好友持有矩陣</option></select></label>
     </div>
@@ -198,6 +200,7 @@ body[data-active-view="stock"] .intro{display:none}
     <p id="catalog-card-status" role="status" hidden>花卡尚未顯示，這裡可以先查花名和擁有者。</p>
     <div id="catalog-cards" class="flower-grid" tabindex="0" role="region" aria-label="花種卡片" hidden></div>
     <div class="table-frame" tabindex="0" aria-label="花種及好友持有紀錄"><table id="inventory"></table></div>
+    </div>
   </section>
   <section id="editor" class="page" hidden>
     <form id="entry">

@@ -3,7 +3,7 @@
   const catalog = $('catalog');
   const toolPanel = $('garden-tools');
   const toggle = $('garden-tools-toggle');
-  let mode = 'flower';
+  let previousFriend = '';
   function setTools(open) {
     toolPanel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
@@ -14,19 +14,31 @@
     if (adminToken) setTools(true);
   });
   function syncMode() {
+    const mode = catalogQueryMode;
     catalog.dataset.queryMode = mode;
-    $('query-heading').textContent = mode === 'friend' ? '查詢好友' : '搜尋花名';
-    $('query-caption').textContent = mode === 'friend' ? '看看好友收藏了哪些花' : '查找好友收藏的花';
+    catalog.querySelector('.flower-search').hidden = mode !== 'flower';
+    catalog.querySelector('.friend-filter').hidden = mode !== 'friend';
+    $('query-heading').textContent = mode === 'friend' ? '找好友' : '搜花名';
+    $('query-caption').textContent = mode === 'friend' ? '查看好友的收藏' : '查看擁有者';
     for (const button of document.querySelectorAll('[data-query]')) {
       button.setAttribute('aria-pressed', String(button.dataset.query === mode && view === 'catalog'));
     }
   }
   function setMode(next, scroll = true) {
-    mode = next;
+    if (next === 'flower' && catalogQueryMode === 'friend') {
+      previousFriend = filter.value;
+      filter.value = '';
+    } else if (next === 'friend' && catalogQueryMode === 'flower' && friends.includes(previousFriend)
+      && key(friendFilterSearch.value) === key(previousFriend)) {
+      filter.value = previousFriend;
+    }
+    catalogQueryMode = next;
     show('catalog');
-    // Only put the selected filter first; never silently erase current filters.
     syncMode();
-    if (scroll) catalog.scrollIntoView({behavior:'smooth',block:'start'});
+    refreshFriendFilter();
+    updateFilter();
+    // Both searches retain their own values but never filter the other page.
+    if (scroll) window.scrollTo({top:0, behavior:'smooth'});
   }
   for (const button of document.querySelectorAll('[data-query]')) {
     button.onclick = () => setMode(button.dataset.query);
@@ -48,11 +60,12 @@
       const select = $('catalog-grade');
       select.value = select.value === button.dataset.summaryGrade ? '' : button.dataset.summaryGrade;
       select.dispatchEvent(new Event('change'));
-      setMode(mode);
+      setMode(catalogQueryMode);
     };
   }
   document.addEventListener('flower-collection-updated',refreshTotals);
   document.addEventListener('flower-catalog-updated',syncMode);
+  document.addEventListener('flower-query-mode-updated',syncMode);
   refreshTotals();
   syncMode();
 })();

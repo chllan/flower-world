@@ -13,6 +13,7 @@ const byFriendName = new Intl.Collator('zh-Hant-TW-u-co-zhuyin', {numeric:true})
 const split = text => text.split(/[\n、，,；;]+/u).map(exact).filter(Boolean);
 let friends = [], flowers = new Map(), nameLookup = new Map(), imageURLs = [], view = 'catalog', target = '', saving = false;
 let ocrLibrary, ready = false;
+let catalogQueryMode = 'flower';
 const connection = $('connection');
 const friendSelect = $('friend');
 const filter = $('filter');
@@ -45,17 +46,42 @@ const friendFilterSearch = $('friend-filter-search');
 
 function refreshFriendFilter() {
   const query = key(friendFilterSearch.value);
-  const current = filter.value;
   const matches = friends.filter(name => key(name).includes(query));
-  selectOptions(filter, friends.filter(name => name === current || matches.includes(name)));
-  $('friend-filter-status').textContent = query && !matches.length ? '找不到符合的好友' : '';
+  // Keep the internal selector complete. The visible UI is only a named search and clickable results.
+  selectOptions(filter, friends);
+  const current = filter.value;
+  const list = $('friend-results');
+  const showChoices = catalogQueryMode === 'friend' && (!current || key(current) !== query);
+  list.hidden = !showChoices;
+  $('friend-filter-status').textContent = showChoices && !matches.length ? '找不到符合的好友' : '';
+  if (showChoices) {
+    const totals = new Map();
+    for (const flower of flowers.values()) {
+      for (const owner of flower.owners) totals.set(owner, (totals.get(owner)||0)+1);
+    }
+    list.replaceChildren(...matches.map(name=>{
+      const button=make('button',undefined,'friend-result');
+      button.type='button';
+      const text=make('span',name,'friend-result-name');
+      const count=make('small',(totals.get(name)||0)+' 種花','friend-result-count');
+      button.append(text,count);
+      button.onclick=()=>{chooseFriendFilter(name);updateFilter();};
+      return button;
+    }));
+  } else {
+    list.replaceChildren();
+  }
   return matches;
 }
 
 function chooseFriendFilter(name) {
-  friendFilterSearch.value = '';
+  catalogQueryMode = 'friend';
+  const selected = friends.includes(name) ? name : '';
+  friendFilterSearch.value = selected;
+  selectOptions(filter, friends);
+  filter.value = selected;
   refreshFriendFilter();
-  filter.value = name;
+  document.dispatchEvent(new Event('flower-query-mode-updated'));
 }
 
 function initializeGradeButtons(id) {
@@ -165,8 +191,17 @@ function groupFlowerNames(names) {
 let catalogFlowers = [];
 let renderCatalogCards;
 function render() {
-  const selected = filter.value;
-  const term = key(search.value);
+  const friendMode = catalogQueryMode === 'friend';
+  const selected = friendMode ? filter.value : '';
+  const term = friendMode ? '' : key(search.value);
+  $('catalog-results').hidden = friendMode && !selected;
+  document.querySelector('#catalog .grade-filter').hidden = friendMode && !selected;
+  if (friendMode && !selected) {
+    catalogFlowers = [];
+    $('summary').textContent = '';
+    document.dispatchEvent(new Event('flower-collection-updated'));
+    return;
+  }
   const mode = $('layout').value;
   const matrix = mode === 'matrix';
   const grade = $('catalog-grade').value;
@@ -174,7 +209,7 @@ function render() {
   const matches = [...flowers.keys()].filter(name => {
     const flower = flowers.get(name);
     return flowerMatches(name, term) && (!selected || flower.owners.has(selected)) &&
-      (!grade || (flower.grade || 'ungraded') === grade);
+      (!grade || (flower.grade === '普品' ? '普通' : flower.grade || 'ungraded') === grade);
   });
   catalogFlowers = groupFlowerNames(matches).map(name => [name,flowers.get(name)]);
   $('summary').textContent = (selected ? selected + ' · ' : '') + catalogFlowers.length + ' 個花種';
@@ -219,7 +254,7 @@ function render() {
       for (const person of friends.filter(p => f.owners.has(p))) {
         const button = make('button',person,'owner');
         button.type = 'button';
-        button.onclick = () => { chooseFriendFilter(person); search.value = ''; updateFilter(); };
+        button.onclick = () => { chooseFriendFilter(person); updateFilter(); };
         ownership.append(button);
       }
       if (!f.owners.size) ownership.textContent = '—';
@@ -445,15 +480,21 @@ for (const button of document.querySelectorAll('[data-clear-search]')) {
   };
 }
 search.oninput = filter.onchange = $('layout').onchange = $('catalog-grade').onchange = updateFilter;
-friendFilterSearch.oninput = refreshFriendFilter;
+friendFilterSearch.oninput = () => {
+  // If the user starts another friend search, remove the previous selection immediately.
+  if (key(friendFilterSearch.value) !== key(filter.value)) filter.value = '';
+  refreshFriendFilter();
+  updateFilter();
+};
 friendFilterSearch.onkeydown = event => {
   if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
   const query = key(friendFilterSearch.value);
   if (!query) return;
   const matches = refreshFriendFilter();
   const match = matches.find(name => key(name) === query) || (matches.length === 1 ? matches[0] : '');
   if (!match) return;
-  filter.value = match;
+  chooseFriendFilter(match);
   updateFilter();
 };
 initializeGradeButtons('catalog-grade');
@@ -628,7 +669,6 @@ function showUpdatedFriend(friend, addedCount) {
   friendSelect.value = friend;
   friendSelect.onchange();
   chooseFriendFilter(friend);
-  search.value = '';
   const grade = $('catalog-grade');
   grade.value = '';
   grade.dispatchEvent(new Event('change'));

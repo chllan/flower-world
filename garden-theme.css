@@ -121,3 +121,83 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));background:radi
 .stock-contribution li{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .stock-contribution li span{overflow-wrap:anywhere}
 .stock-contribution li button{min-height:32px;padding:4px 9px}
+
+/* Botanical atelier — warm parchment, sage ink and quiet champagne outlines.
+   No external artwork or full-width cover is needed. */
+:root{
+  --ink:#384b39;--muted:#7c8070;--line:#e1daca;--paper:#fffdf7;--sage:#5d7356;
+  --shadow:0 7px 22px #6b594b0b;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+}
+body{background:radial-gradient(ellipse at 95% 0%,#dbe7d5 0%,transparent 37%),radial-gradient(ellipse at 0% 30%,#f3e6ca 0%,transparent 44%),#f7f3e9;color:var(--ink);padding-bottom:calc(102px + env(safe-area-inset-bottom,0px))}
+.wrap{width:min(calc(100% - 32px),1000px)}
+.top{padding:calc(13px + env(safe-area-inset-top,0px)) 0 14px}
+.top .brand{gap:10px}
+.brand-lockup h1{font-family:var(--serif);font-size:clamp(1.18rem,4vw,1.4rem);font-weight:700;letter-spacing:.09em;color:#364c39}
+.mark{width:45px;height:45px;background:#fdf9ea;border:1px solid #aabc9f;box-shadow:0 3px 10px #6c876018,inset 0 0 0 4px #e7eedc}
+#garden-tools-toggle{font-size:.79rem;border-color:#cfcdb9;color:#536750;background:#fffdf4aa;border-radius:24px;padding:8px 11px;min-height:38px}
+.intro{border-radius:22px;border:1px solid #e1d5ba;background:linear-gradient(120deg,#fffdfa,#f9f5e8 68%,#eff2e3);box-shadow:0 8px 26px #8c785414;padding:12px 11px;margin:0 0 18px}
+#flower-stats{margin:0 2px 12px;gap:0}
+#flower-stats>div{padding:4px 0 8px}
+#flower-stats>div+div{border-left:1px solid #e5dbc5}
+#flower-stats strong{font-size:clamp(2.35rem,6vw,3.1rem);font-weight:400;color:#435d40;line-height:1}
+#flower-stats span{font-size:.77rem;color:#697663;letter-spacing:.08em;margin-top:5px}
+.grade-totals{gap:5px;margin:0}
+.grade-totals button[data-summary-grade]{border-radius:12px;background:var(--grade-bg,#f3f1e9);color:var(--grade-ink,#526653);border:1px solid var(--grade-border,#e0dbcf);min-height:36px;padding:6px 3px;font-size:.78rem}
+.grade-totals button strong{font-family:Georgia,serif;font-size:1.05rem;font-weight:600}
+.grade-totals button[aria-pressed=true]{box-shadow:0 0 0 2px #fff inset;border-color:currentColor}
+#catalog,#editor{margin-top:17px}
+.catalog-topline{margin:0 0 10px;align-items:baseline}
+.catalog-topline h2{color:#354b38;font-size:1.8rem;font-family:var(--serif);font-weight:700;letter-spacing:.08em}
+#query-caption{font-size:.79rem;letter-spacing:.035em;color:#7a806f}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#catalog .tools{padding:0;background:transparent;border:0;box-shadow:none;gap:15px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr)}
+#catalog .flower-search,#catalog .friend-filter{min-width:0;grid-column:1/-1}
+#catalog .friend-filter{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;align-items:start}
+#catalog .flower-search-box{position:relative}
+#catalog .flower-search-box::before{content:"";position:absolute;left:17px;top:17px;width:14px;height:14px;border:2px solid #6c825f;border-radius:50%;pointer-events:none}
+#catalog .flower-search-box::after{content:"";position:absolute;left:29px;top:29px;width:8px;height:2px;background:#6c825f;border-radius:2px;transform:rotate(45deg);pointer-events:none}
+#catalog .flower-search-box input{margin:0;min-height:52px;padding:12px 47px 12px 45px;border:1px solid #cbbfa6;background:#fffdf8;color:#3e5140;border-radius:28px;box-shadow:0 4px 14px #6957430c;font-size:1rem}
+#catalog .flower-search-box input::placeholder{color:#8a897a}
+#catalog .flower-search-box button{right:3px;color:#697c67}
+#catalog .grade-filter{display:grid;gap:5px;grid-column:1/-1}
+#catalog .grade-filter>span{font-size:.76rem;color:#7c806f}
+#catalog .grade-options{display:flex;gap:6px;margin:0}
+#catalog .grade-options button{min-width:0;flex:1 1 0;border-radius:22px;min-height:38px;font-size:.94rem;padding:6px 0;box-shadow:none}
+#catalog .grade-options button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--grade-ink,#47634e);background:var(--grade-bg,#e2eadb)}
+#friend-filter-status:not(:empty){display:block;color:#946f4d;font-size:.82rem}
+.friend-results{grid-column:1/-1;display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.friend-result{display:flex;align-items:flex-start;flex-direction:column;justify-content:center;gap:5px;position:relative;min-width:0;min-height:68px;background:#fffdf7;border:1px solid #ded5bf;border-radius:15px;text-align:left;padding:11px 26px 11px 13px;box-shadow:0 6px 18px #6b594b0b}
+.friend-result::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;border-top:1.5px solid #8f9c82;border-right:1.5px solid #8f9c82;transform:translateY(-50%) rotate(45deg)}
+.friend-result-name{font-size:.95rem;font-weight:650;color:#405940;overflow-wrap:anywhere}
+.friend-result-count{font-size:.74rem;color:#858c7b;font-weight:500}
+@media(min-width:700px){.friend-results{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.catalog-view-options{margin:12px 0 5px}
+.catalog-view-options label{font-size:.75rem;color:#7a806f}
+.catalog-view-options select{background:#fbf8ef;border-color:#ded5bf;border-radius:20px;font-size:.81rem}
+.catalog-heading{font-family:var(--serif);font-size:1.23rem;color:#405840;font-weight:700;letter-spacing:.055em}
+.results p{margin:3px 0 11px;font-size:.78rem;letter-spacing:.03em}
+#catalog #catalog-cards{gap:10px}
+#catalog .collection-card{border-radius:13px;box-shadow:0 4px 14px #6957430a;border-width:1px;border-style:solid;border-color:var(--grade-border,#e5ded4);background:var(--grade-surface,#fffdf9)}
+#catalog .collection-image{background:var(--grade-bg,#edf3ea);padding:3px;border-radius:9px}
+#catalog .collection-card h3{color:#405340;letter-spacing:.015em;font-weight:700}
+#catalog .collection-owners li{font-size:.7rem;border:1px solid color-mix(in srgb,var(--grade-border,#dce4d5) 70%,transparent);background:var(--grade-bg,#edf3ea)}
+.garden-bottom{left:50%;right:auto;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));width:min(calc(100% - 24px),720px);padding:6px;gap:4px;border:1px solid #d6ceb8;border-radius:24px;background:#fffdf6f2;box-shadow:0 8px 28px #5f674729;backdrop-filter:blur(18px)}
+.garden-bottom button{min-height:57px;gap:4px;border-radius:18px;color:#60745a;font-size:.81rem;font-weight:650}
+.garden-bottom button[aria-pressed=true]{background:#5e7655;color:#fffdf1;border:1px solid #526c4b;box-shadow:0 4px 12px #53684a26}
+@media(max-width:620px){
+ .wrap{width:calc(100% - 28px)}
+ .top{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+ .mark{width:44px;height:44px}.brand-lockup{gap:7px}.brand-lockup h1{font-size:1.19rem}
+ #garden-tools-toggle{font-size:.74rem;padding-inline:8px}
+ .intro{padding:10px 8px 9px;box-shadow:0 5px 17px #8c785410}
+ #flower-stats{margin:0 2px 9px}
+ .grade-totals button[data-summary-grade]{gap:2px;font-size:.75rem}
+ .grade-totals button strong{font-size:.94rem}
+ .catalog-topline h2{font-size:1.55rem}
+ #catalog #catalog-cards{gap:7px}
+ #catalog .collection-card{padding:5px}
+ #catalog .collection-owners li{font-size:.66rem;padding:2px 4px}
+ #catalog .grade-options{gap:4px}
+}
+@media(max-width:350px){.brand-lockup h1{font-size:1rem;letter-spacing:.04em}.mark{width:40px;height:40px}.friend-result{padding:10px 23px 10px 10px}}
