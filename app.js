@@ -11,8 +11,8 @@ const key = value => value.normalize('NFKC').toLowerCase().replace(/[\s·・‧�
 const byName = new Intl.Collator('zh-Hant').compare;
 const byFriendName = new Intl.Collator('zh-Hant-TW-u-co-zhuyin', {numeric:true}).compare;
 const split = text => text.split(/[\n、，,；;]+/u).map(exact).filter(Boolean);
-let friends = [], flowers = new Map(), nameLookup = new Map(), imageURLs = [], view = 'catalog', target = '', saving = false;
-let ocrLibrary, ready = false;
+let friends = [], flowers = new Map(), nameLookup = new Map(), view = 'catalog', target = '', saving = false;
+let ready = false;
 let catalogQueryMode = 'flower';
 const connection = $('connection');
 const friendSelect = $('friend');
@@ -151,6 +151,8 @@ function show(next) {
   $('catalog').hidden = view !== 'catalog';
   $('editor').hidden = view !== 'editor';
   $('stock-dialog').hidden = view !== 'stock';
+  $('report-page').hidden = view !== 'report';
+  $('report-open').setAttribute('aria-pressed', String(view === 'report'));
   $('stock-open').setAttribute('aria-pressed', String(view === 'stock'));
   document.body.dataset.activeView = view;
   document.dispatchEvent(new Event('flower-catalog-updated'));
@@ -272,203 +274,177 @@ function updateFilter() {
   render();
   resetCatalogScroll();
 }
-function renderImages(id) {
-  $(id).replaceChildren(...imageURLs.map((src,i) => {
-    const image = make('img');
-    image.src = src;
-    image.alt = '遊戲截圖 ' + (i+1);
-    return image;
-  }));
+// Free-text matching uses longest known names, not OCR or a required comment format.
+function scanKnown(text, lookup) {
+  const matches = [];
+  const sorted = [...lookup].filter(([token]) => token).sort((a,b) => b[0].length - a[0].length);
+  for (let i = 0; i < text.length;) {
+    const found = sorted.find(([token]) => text.startsWith(token,i));
+    if (!found) { i++; continue; }
+    const [token,name] = found;
+    // Numeric and ASCII nicknames must not match a substring of another word/number.
+    if (/^[a-z0-9]+$/i.test(token) &&
+        (/[a-z0-9]/i.test(text[i-1] || '') || /[a-z0-9]/i.test(text[i+token.length] || ''))) { i++; continue; }
+    matches.push({name,start:i,end:i+token.length}); i += token.length;
+  }
+  return matches;
+}
+// Account search does not depend on LINE sender information. Recent combinations
+// are kept in the current page only and are recorded only after the user submits.
+function createAccountPicker(prefix,onChange=()=>{}) {
+  const searchField=$(prefix+'-search'),results=$(prefix+'-results');
+  const selectedBox=$(prefix+'-selected'),count=$(prefix+'-count'),clearButton=$(prefix+'-clear');
+  const recentBox=$(prefix+'-recent'),selected=new Set();
+  let recent=[],disabled=false;
+  function render() {
+    for(const name of selected)if(!friends.includes(name))selected.delete(name);
+    const term=key(searchField.value);
+    const matched=term?friends.filter(name=>key(name).includes(term)).sort((a,b)=>{
+      const left=key(a),right=key(b);
+      return Number(right===term)-Number(left===term)||Number(right.startsWith(term))-Number(left.startsWith(term))||byFriendName(a,b);
+    }):[];
+    results.replaceChildren();
+    if(term&&!matched.length)results.append(make('small','找不到符合的帳號。','friend-update-help'));
+    for(const name of matched.slice(0,16)){
+      const chosen=selected.has(name);
+      const button=make('button',(chosen?'✓ ':'＋ ')+name,'account-result');
+      button.type='button';button.disabled=disabled;button.setAttribute('aria-pressed',String(chosen));
+      button.onclick=()=>{if(disabled)return;chosen?selected.delete(name):selected.add(name);render();onChange();};
+      results.append(button);
+    }
+    if(matched.length>16)results.append(make('small','繼續輸入可縮小搜尋範圍。','friend-update-help'));
+    count.textContent=String(selected.size);clearButton.hidden=!selected.size;clearButton.disabled=disabled;
+    selectedBox.replaceChildren(...[...selected].map(name=>{
+      const button=make('button',name+' ×');button.type='button';button.disabled=disabled;
+      button.setAttribute('aria-label','移除帳號 '+name);
+      button.onclick=()=>{if(disabled)return;selected.delete(name);render();onChange();};
+      return button;
+    }));
+    if(!selected.size)selectedBox.append(make('small','尚未選擇帳號。','friend-update-help'));
+    const validRecent=recent.map(group=>group.filter(name=>friends.includes(name))).filter(group=>group.length);
+    recentBox.replaceChildren();
+    if(validRecent.length){
+      recentBox.append(make('small','本次最近使用','account-recent-title'));
+      for(const group of validRecent){
+        const button=make('button',group.join(' ＋ '),'account-recent-button');button.type='button';button.disabled=disabled;
+        button.onclick=()=>{if(disabled)return;selected.clear();group.forEach(n=>selected.add(n));searchField.value='';render();onChange();};
+        recentBox.append(button);
+      }
+    }
+    searchField.disabled=disabled;
+  }
+  function remember(group=[...selected]){
+    const names=[...new Set(group)].filter(name=>friends.includes(name));
+    if(!names.length)return;
+    const id=JSON.stringify(names.slice().sort());
+    recent=[names,...recent.filter(g=>JSON.stringify(g.slice().sort())!==id)].slice(0,6);
+    render();
+  }
+  function clear(){selected.clear();searchField.value='';render();onChange();}
+  searchField.oninput=render;
+  searchField.onkeydown=e=>{
+    if(e.key!=='Enter'||e.isComposing)return;
+    e.preventDefault();
+    const q=key(searchField.value);if(!q||disabled)return;
+    const matches=friends.filter(n=>key(n).includes(q));
+    const match=matches.find(n=>key(n)===q)||(matches.length===1?matches[0]:'');
+    if(match){selected.add(match);render();onChange();}
+  };
+  clearButton.onclick=clear;
+  document.addEventListener('flower-collection-updated',()=>{render();onChange();});
+  render();
+  return {names:()=>[...selected],render,remember,clear,
+    remove(name){selected.delete(name);render();onChange();},
+    setDisabled(value){disabled=value;render();}};
+}
+function parseComments(text, defaultFriend = '', manualAccounts = []) {
+  const flowerTokens = new Map([...flowers.keys()].map(name => [key(name),name]));
+  for (const old of sharedData.flowerRenames.keys()) flowerTokens.set(key(old),flowerAlias(old));
+  const friendTokens = new Map((manualAccounts.length?manualAccounts:friends).map(name => [key(name),name]));
+  const result=[];
+  for (const block of text.trim().split(/\n[\t ]*\n+/u)) {
+    if (!block.trim()) continue;
+    const lines=block.split(/\n/u).map(line=>line.trim()).filter(Boolean).map(source=>{
+      let compact='',offset=0;const offsets=[];
+      for(const char of source){
+        const chunk=key(char);
+        for(let i=0;i<chunk.length;i++)offsets.push({start:offset,end:offset+char.length});
+        compact+=chunk;offset+=char.length;
+      }
+      const flowerHits=scanKnown(compact,flowerTokens);
+      // Never mistake a nickname embedded inside a recognized flower for a reporter.
+      const masked=compact.split('');
+      for (const hit of flowerHits) for(let i=hit.start;i<hit.end;i++) masked[i]=' ';
+      const friendHits=scanKnown(masked.join(''),friendTokens);
+      const owners=[...new Set(friendHits.map(t=>t.name))];
+      for (const hit of friendHits) for(let i=hit.start;i<hit.end;i++) masked[i]=' ';
+      const leftover=[...masked.join('').matchAll(/[^\s、，,；;：:。！？!?（）()「」【】]+/gu)].flatMap(match=>{
+        const start=offsets[match.index],end=offsets[match.index+match[0].length-1];
+        return start&&end?source.slice(start.start,end.end).split(/[\s、，,；;：:。！？!?（）()「」【】]+/u):[];
+      }).filter(Boolean)
+        .filter(word=>!/^([0-9]+(小時|分鐘|天)前|謝謝|感謝|新增|更新|還有|擁有|有|我|是|花名|已經|拿到|獲得|再加|新花)$/u.test(word));
+      return {source,flowerHits,owners,leftover};
+    });
+    const blockOwners=[...new Set(lines.flatMap(line=>line.owners))];
+    let header='';
+    for (const line of lines) {
+      const {source,flowerHits,owners,leftover}=line;
+      if (!flowerHits.length && owners.length===1 && !leftover.length) {header=owners[0];continue;}
+      const assigned=owners.length===1?owners[0]:owners.length>1?'':header || defaultFriend || (blockOwners.length===1?blockOwners[0]:'');
+      if (owners.length>1 || (owners.length===1 && header && owners[0]!==header)) header='';
+      if (flowerHits.length) {
+        for(const flower of [...new Set(flowerHits.map(hit=>hit.name))]) result.push({friend:assigned,flower,source});
+        // Preserve unknown leftover text, including new flowers in the same comment.
+        for(const residue of leftover)result.push({friend:assigned,flower:'',source:'未比對：'+residue,suggestion:residue});
+      } else {
+        // Keep unrecognized text visible rather than inventing a new flower.
+        for(const residue of leftover)result.push({friend:assigned,flower:'',source,suggestion:residue});
+      }
+    }
+  }
+  return result;
 }
 function classify() {
-  const seen = new Set();
+  const seen = new Set();let additions=0,skipped=0,pending=0;
   for (const row of rows.children) {
-    const name = canonical(row.querySelector('input').value);
+    const friend = exact(row.querySelector('.review-friend').value);
+    const name = canonical(row.querySelector('.review-flower').value);
     const known = flowers.get(name);
     const status = row.querySelector('.badge');
-    const [label, kind] = !name ? ['待輸入','skip'] : seen.has(name) ? ['重複列','skip'] :
-      known?.owners.has(target) ? ['好友已擁有','skip'] : known ? ['加入好友清單','add'] : ['全新花種','new'];
-    status.textContent = label;
-    status.dataset.kind = kind;
-    if (name) seen.add(name);
+    const pair=JSON.stringify([friend,name]);
+    const [label,kind] = !friend ? ['待選帳號','skip'] : !name ? ['待確認花名','skip'] :
+      seen.has(pair) ? ['重複列','skip'] : known?.owners.has(friend) ? ['好友已擁有','skip'] :
+      known ? ['新增持有','add'] : ['新花種（請核對）','new'];
+    status.textContent = label; status.dataset.kind = kind;
+    if(!friend||!name)pending++;else if(kind==='skip')skipped++;else additions++;
+    if(friend && name)seen.add(pair);
   }
+  $('review').hidden=!rows.children.length;
+  $('jump-review').hidden=!rows.children.length;
+  $('batch-queue-count').textContent=String(rows.children.length);
+  $('target').textContent='共 '+rows.children.length+' 筆｜預計新增 '+additions+' 筆｜跳過 '+skipped+' 筆｜待確認 '+pending+' 筆';
 }
-function addRow(name = '') {
-  const row = make('div',undefined,'review-row');
-  const input = make('input');
-  input.value = name;
-  input.maxLength = 80;
-  input.placeholder = '輸入或修改花名';
-  input.setAttribute('aria-label','花名');
-  input.setAttribute('list','known-flowers');
-  input.oninput = classify;
-  const status = make('span',undefined,'badge');
-  const remove = make('button','移除');
-  remove.type = 'button';
-  remove.onclick = () => {row.remove(); classify();};
-  row.append(input,status,remove);
-  rows.append(row);
-  return input;
-}
-function loadOCR() {
-  if (window.Tesseract) return Promise.resolve(window.Tesseract);
-  if (!ocrLibrary) ocrLibrary = new Promise((resolve,reject) => {
-    const script = make('script');
-    const timeout = setTimeout(() => script.onerror(),25000);
-    script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-    script.onload = () => { clearTimeout(timeout); resolve(window.Tesseract); };
-    script.onerror = () => { clearTimeout(timeout); script.remove(); reject(new Error('OCR 載入失敗')); };
-    document.head.append(script);
-  }).catch(error => {ocrLibrary = null; throw error;});
-  return ocrLibrary;
-}
-function candidates(text) {
-  return split(text).flatMap(line => {
-    const match = nameLookup.get(key(line));
-    return match ? [match] : [];
-  });
-}
-function detailLabel(image, x, y, width, height, isWhite) {
-  const canvas = document.createElement('canvas');
-  const scale = 5;
-  const padding = 16;
-  canvas.width = width * scale + padding * 2;
-  canvas.height = height * scale + padding * 2;
-  const ctx = canvas.getContext('2d', {willReadFrequently:true});
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, x * image.naturalWidth / 573, y * image.naturalHeight / 1280,
-    width * image.naturalWidth / 573, height * image.naturalHeight / 1280,
-    padding, padding, width * scale, height * scale);
-  const crop = ctx.getImageData(padding, padding, width * scale, height * scale);
-  for (let i = 0; i < crop.data.length; i += 4) {
-    const [r, g, b] = [crop.data[i], crop.data[i+1], crop.data[i+2]];
-    const ink = isWhite ? Math.min(r, g, b) > 190 : r - b > 32 && b < 158 && r - g > 22;
-    crop.data[i] = crop.data[i+1] = crop.data[i+2] = ink ? 0 : 255;
+function addRow(name='', friend='', source='', suggestion='', group='') {
+  const row=make('div',undefined,'batch-review-row');
+  row.dataset.suggestion=suggestion;row.dataset.group=group;
+  const fields=make('div',undefined,'batch-review-fields');
+  function field(labelText,value,cls,list,placeholder) {
+    const label=make('label',labelText);const input=make('input',undefined,cls);
+    input.value=value;input.maxLength=80;input.placeholder=placeholder;input.setAttribute('list',list);
+    input.oninput=classify;label.append(input);fields.append(label);return input;
   }
-  ctx.putImageData(crop, padding, padding);
-  return canvas;
-}
-async function screenshotLabels(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const ratio = image.naturalWidth / image.naturalHeight;
-    if (ratio < 0.40 || ratio > 0.55) return {details:[], grid:[]};
-    const details = [
-      detailLabel(image, 218, 181, 137, 27, true),
-      detailLabel(image, 273, 937, 162, 36, false)
-    ];
-    if (ratio < 0.44 || ratio > 0.48) return {details, grid:[]};
-    // Find the lower edge of the brown sort selector to align both layouts.
-    const guide = document.createElement('canvas');
-    guide.width = 1;
-    guide.height = 120;
-    const guideCtx = guide.getContext('2d');
-    guideCtx.drawImage(image, 622/706*image.naturalWidth, 420/1536*image.naturalHeight,
-      6/706*image.naturalWidth, 120/1536*image.naturalHeight, 0, 0, 1, 120);
-    const guidePixels = guideCtx.getImageData(0,0,1,120).data;
-    let run = 0;
-    let bestRun = 0;
-    let selectorBottom = 516;
-    for (let row = 0; row < 120; row++) {
-      const offset = row * 4;
-      const red = guidePixels[offset], green = guidePixels[offset+1], blue = guidePixels[offset+2];
-      const brown = red >= 126 && red <= 182 && red-green >= 6 && red-green <= 38 &&
-        green-blue >= 4 && green-blue <= 36;
-      run = brown ? run+1 : 0;
-      if (run > bestRun) {
-        bestRun = run;
-        selectorBottom = 420 + row;
-      }
-    }
-    const shift = bestRun >= 18 ? selectorBottom - 516 : 0;
-    const labels = [];
-    const sample = document.createElement('canvas');
-    sample.width = 176;
-    sample.height = 19;
-    const ctx = sample.getContext('2d', {willReadFrequently:true});
-    for (const baseY of [755,1025,1295]) {
-      const y = baseY + shift;
-      for (const x of [48,266,485]) {
-        ctx.drawImage(image, x/706*image.naturalWidth, y/1536*image.naturalHeight,
-          176/706*image.naturalWidth, 19/1536*image.naturalHeight, 0, 0, 176, 19);
-        const pixels = ctx.getImageData(0,0,176,19).data;
-        const luminance = offset => .2126*pixels[offset]+.7152*pixels[offset+1]+.0722*pixels[offset+2];
-        const sides = [3, 9, 165, 171].map(column => luminance((9*176+column)*4));
-        if (sides.reduce((sum,n) => sum+n,0)/sides.length < 145) continue;
-        const label = document.createElement('canvas');
-        label.width = 742;
-        label.height = 116;
-        const output = label.getContext('2d');
-        output.fillStyle = '#fff';
-        output.fillRect(0,0,label.width,label.height);
-        output.drawImage(image, x/706*image.naturalWidth, (y-3)/1536*image.naturalHeight,
-          176/706*image.naturalWidth, 25/1536*image.naturalHeight, 19, 8, 704, 100);
-        const crop = output.getImageData(19,8,704,100);
-        const rgb = crop.data;
-        const base = sides.reduce((sum,n) => sum+n,0)/sides.length;
-        const cutoff = base + (255-base)*0.32;
-        for (let offset = 0; offset < rgb.length; offset += 4) {
-          const luminance = .2126*rgb[offset]+.7152*rgb[offset+1]+.0722*rgb[offset+2];
-          const value = luminance > cutoff ? 0 : 255;
-          rgb[offset] = rgb[offset+1] = rgb[offset+2] = value;
-        }
-        output.putImageData(crop,19,8);
-        labels.push(label);
-      }
-    }
-    return {details, grid:labels};
-  } finally {
-    URL.revokeObjectURL(url);
+  const friendInput=field('帳號',friend,'review-friend','known-friends','輸入或選擇好友');
+  const flowerInput=field('花名',name,'review-flower','known-flowers','輸入或選擇花名');
+  const flag=make('span',undefined,'badge');const remove=make('button','移除');remove.type='button';
+  remove.onclick=()=>{row.remove();classify();};
+  const actions=make('div',undefined,'batch-row-actions');actions.append(flag);
+  if(suggestion&&!name&&suggestion.length<=80){
+    const use=make('button','帶入文字');use.type='button';
+    use.onclick=()=>{for(const item of [...rows.children])if(item===row||(group&&item.dataset.group===group&&item.dataset.suggestion===suggestion&&!item.querySelector('.review-flower').value))item.querySelector('.review-flower').value=suggestion;classify();};actions.append(use);
   }
-}
-async function recognize(files) {
-  const api = await loadOCR();
-  let worker;
-  let cancelled = false;
-  const results = [];
-  let failed = 0;
-  let timeout;
-  try {
-    await Promise.race([(async () => {
-      worker = await api.createWorker('chi_tra+eng', 1, {
-        workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
-      });
-      if (cancelled) await worker.terminate();
-    })(), new Promise((_,reject) => {timeout = setTimeout(() => { cancelled = true; reject(new Error('OCR 逾時')); },90000);})]);
-    for (const [i,file] of files.entries()) {
-      $('progress').textContent = '正在辨識第 ' + (i+1) + ' / ' + files.length + ' 張截圖…';
-      try {
-        const {details, grid} = await screenshotLabels(file);
-        const raw = [];
-        await worker.setParameters({tessedit_pageseg_mode:'7'});
-        for (const label of details) {
-          const {data} = await worker.recognize(label);
-          raw.push(data.text);
-          if (candidates(data.text).length) break;
-        }
-        if (!candidates(raw.join('\n')).length) {
-          for (const label of grid) {
-            const {data} = await worker.recognize(label);
-            raw.push(data.text);
-          }
-          if (!candidates(raw.join('\n')).length) {
-            await worker.setParameters({tessedit_pageseg_mode:'11'});
-            const {data} = await worker.recognize(file);
-            raw.push(data.text);
-          }
-        }
-        results.push(raw.join('\n'));
-      } catch {failed++;}
-    }
-    return {text:results.join('\n'), failed};
-  } finally {
-    clearTimeout(timeout);
-    if (!cancelled && worker) await worker.terminate();
-  }
+  actions.append(remove);
+  if(source)row.append(make('small',source,'batch-source'));
+  row.append(fields,actions);rows.append(row);return flowerInput;
 }
 document.querySelectorAll('[data-view]').forEach(btn => btn.onclick = () => show(btn.dataset.view));
 for (const button of document.querySelectorAll('[data-clear-search]')) {
@@ -501,6 +477,7 @@ initializeGradeButtons('catalog-grade');
 function updateFriendManagement() {
   const friend = friendSelect.value;
   $('new-field').hidden = Boolean(friend);
+  $('create-empty-friend').hidden = Boolean(friend);
   $('friend-management').hidden = !friend;
   if (friend !== managedFriend) {
     managedFriend = friend;
@@ -587,82 +564,72 @@ async function editFriend(edit) {
     saving = fields.disabled = friendSelect.disabled = $('review-button').disabled = false;
   }
 }
-$('screenshots').onchange = () => {
-  imageURLs.forEach(URL.revokeObjectURL);
-  imageURLs = Array.from($('screenshots').files, file => URL.createObjectURL(file));
-  renderImages('previews');
+const batchPicker=createAccountPicker('batch-account');let batchGroup=0;
+$('create-empty-friend').onclick=async()=>{
+  const name=exact($('new-friend').value);
+  if(!adminToken||saving||friendSelect.value)return;
+  if(!name||friends.includes(name)){$('create-friend-status').textContent='請輸入尚未建立的新好友名稱。';return;}
+  if(!confirm('確定新增好友「'+name+'」？'))return;
+  saving=true;$('create-empty-friend').disabled=true;
+  try{await publishRecords([{friend:name,flower:''}]);$('new-friend').value='';load();$('create-friend-status').textContent='已新增好友「'+name+'」。';}
+  catch(error){$('create-friend-status').textContent=error.message||'新增失敗，請重試。';}
+  finally{saving=false;$('create-empty-friend').disabled=false;}
 };
-$('entry').onsubmit = async event => {
+$('entry').onsubmit = event => {
   event.preventDefault();
-  target = exact(friendSelect.value || $('new-friend').value);
-  if (!target) { $('progress').textContent = '請選擇好友或輸入新好友名稱。'; return; }
-  const button = $('review-button');
-  button.disabled = true;
-  let raw = '', message = '';
-  const files = Array.from($('screenshots').files);
-  const manual = split($('manual').value);
-  if (files.length) {
-    $('progress').textContent = '正在載入截圖文字辨識…';
-    try {
-      const result = await recognize(files);
-      raw = result.text;
-      if (result.failed) message = result.failed + ' 張截圖辨識失敗，請參照原圖補上。';
-      else if (!candidates(raw).length) message = '沒有辨識到與圖鑑相符的花名，請參照原圖手動輸入。';
-      else message = '已列出與圖鑑相符的花名。請確認好友確實擁有，漏掉或全新的花可以手動新增。';
-    } catch { message = '這次無法辨識截圖，請參照原圖手動輸入，或返回重試。'; }
+  if (!adminToken || saving)return;
+  const raw=$('manual').value;
+  if(!raw.trim()){$('progress').textContent='請先貼上這一則留言。';return;}
+  const selected=batchPicker.names();
+  const parsed=parseComments(raw,'',selected);
+  if(!parsed.length){$('progress').textContent='沒有找到花名，請檢查留言內容或手動補上。';return;}
+  if(!selected.length&&parsed.some(item=>!item.friend)){
+    $('progress').textContent='留言沒有明確的遊戲暱稱，請先搜尋並勾選對應帳號。';$('batch-account-search').focus();return;
   }
-  const names = [...new Set([...manual,...candidates(raw)].map(canonical))];
-  rows.replaceChildren();
-  names.forEach(addRow);
-  if (!names.length) addRow();
-  const hints = make('datalist');
-  hints.id = 'known-flowers';
-  hints.append(...[...flowers.keys()].map(name => new Option(name)));
-  $('known-flowers')?.remove();
-  $('review').append(hints);
-  $('target').textContent = '更新好友「' + target + '」。請對照截圖，修改或移除辨識有誤的花名。';
-  $('ocr-raw').textContent = raw;
-  $('ocr-details').hidden = !raw.trim();
-  $('review-message').textContent = message;
-  renderImages('review-images');
-  classify();
-  $('entry').hidden = true;
-  $('review').hidden = false;
-  $('review').scrollIntoView({block:'start'});
-  $('progress').textContent = '';
-  button.disabled = false;
+  let entries=selected.length?selected.flatMap(friend=>parsed.map(item=>({...item,friend}))):parsed;
+  // Deduplicate within this comment only; all prior staged entries are preserved.
+  const seen=new Set();entries=entries.filter(item=>{
+    const id=JSON.stringify([item.friend,item.flower||'',item.flower?'':item.suggestion||item.source]);
+    if(seen.has(id))return false;seen.add(id);return true;
+  });
+  const group=String(++batchGroup);
+  for(const item of entries)addRow(item.flower,item.friend,item.flower?'' :item.source,item.suggestion,group);
+  batchPicker.remember(selected.length?selected:[...new Set(entries.map(item=>item.friend))]);
+  batchPicker.clear();$('manual').value='';
+  $('known-flowers').replaceChildren(...[...flowers.keys()].map(name=>new Option(name)));
+  $('known-friends').replaceChildren(...friends.map(name=>new Option(name)));
+  $('review-message').textContent='可繼續貼下一則留言，最後再一次儲存。';
+  classify();$('progress').textContent='這一則已加入 '+entries.length+' 筆；可繼續貼下一則。';
+  $('manual').focus();
 };
-$('add-row').onclick = () => {const input = addRow(); classify(); input.focus();};
-$('back').onclick = () => { $('review').hidden = true; $('entry').hidden = false; };
-$('save').onclick = async () => {
-  if (saving) return;
-  const names = [...new Set([...rows.querySelectorAll('input')].map(input => canonical(input.value)).filter(Boolean))];
-  const additions = names.filter(name => !flowers.get(name)?.owners.has(target));
-  if (!additions.length && friends.includes(target)) {
-    $('review-message').textContent = '這位好友的清單沒有新的花種。';
-    return;
-  }
-  saving = true;
-  $('save').disabled = $('back').disabled = true;
-  $('review-message').textContent = '正在儲存…';
+$('add-row').onclick=()=>{const input=addRow('','');classify();input.focus();};
+$('skip-unmatched').onclick=()=>{for(const row of [...rows.children])if(!exact(row.querySelector('.review-friend').value)||!exact(row.querySelector('.review-flower').value))row.remove();classify();};
+$('back').onclick=()=>{$('entry').scrollIntoView({block:'start'});$('manual').focus();};
+$('jump-review').onclick=()=>{$('review').scrollIntoView({block:'start',behavior:'smooth'});};
+$('clear-review').onclick=()=>{if(confirm('確定清空尚未儲存的待更新清單？')){rows.replaceChildren();classify();$('progress').textContent='已清空待更新清單。';}};
+$('save').onclick=async()=>{
+  if(saving || !adminToken)return;
+  const parsed=[...rows.children].map(row=>({
+    friend:exact(row.querySelector('.review-friend').value),flower:canonical(row.querySelector('.review-flower').value)
+  }));
+  const incomplete=parsed.find(row=>!row.friend || !row.flower);
+  if(incomplete){$('review-message').textContent='還有未確認的好友或花名，請補上或移除該列。';return;}
+  const records=combinedRecords(parsed).filter(row=>!flowers.get(row.flower)?.owners.has(row.friend));
+  const newFriends=records.filter(row=>!friends.includes(row.friend)).map(row=>row.friend);
+  const newFlowers=records.filter(row=>!flowers.has(row.flower)).map(row=>row.flower);
+  if(!records.length){$('review-message').textContent='沒有新的持有紀錄可更新。';return;}
+  if((newFriends.length || newFlowers.length) && !confirm('含新增好友或未收錄的花名，確定已核對？'))return;
+  saving=true;$('review-button').disabled=true;batchPicker.setDisabled(true);
+  for(const field of $('review').querySelectorAll('input,button'))field.disabled=true;
+  $('review-message').textContent='正在儲存全部…';
   try {
-    const records = [{friend:target,flower:''}, ...additions.map(flower => ({friend:target,flower}))];
     await publishRecords(records);
-    try { saveRecords(records); } catch { /* The shared copy was saved. */ }
-    $('entry').reset();
-    imageURLs.forEach(URL.revokeObjectURL);
-    imageURLs = [];
-    renderImages('previews');
-    renderImages('review-images');
-    $('review').hidden = true;
-    $('entry').hidden = false;
-    showUpdatedFriend(target, additions.length);
-  } catch (error) {
-    $('review-message').textContent = error.message || '儲存失敗，請重試。';
-  } finally {
-    saving = false;
-    $('save').disabled = $('back').disabled = false;
-  }
+    try{saveRecords(records);}catch{}
+    rows.replaceChildren();classify();
+    $('progress').textContent='已批次更新 '+new Set(records.map(row=>row.friend)).size+' 位好友，新增 '+records.length+' 筆持有紀錄。';
+    load();
+  }catch(error){$('review-message').textContent=error.message||'儲存失敗，請重試。';}
+  finally{saving=false;$('review-button').disabled=false;batchPicker.setDisabled(false);for(const field of $('review').querySelectorAll('input,button'))field.disabled=false;}
 };
 function showUpdatedFriend(friend, addedCount) {
   load();

@@ -6,11 +6,12 @@
 <meta name="theme-color" content="#f7f5ed">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>花花小世界｜好友花種圖鑑</title>
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=refined-garden-4"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=multi-account-2"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=inline-review-1"></script>
 <script defer src="./garden-ui.js?v=refined-garden-4"></script>
+<script defer src="./friend-reports.js?v=multi-account-2"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
 .flower-card-button img{width:42px;height:42px;object-fit:cover}
@@ -134,7 +135,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=inline-review-1">
+<link rel="stylesheet" href="./garden-theme.css?v=multi-account-2">
 </head>
 <body>
 <header class="top">
@@ -203,9 +204,46 @@ body[data-active-view="stock"] .intro{display:none}
     </div>
   </section>
   <section id="editor" class="page" hidden>
-    <form id="entry">
-      <div class="tools friend-fields"><label>選擇好友<select id="friend"><option value="">新增好友</option></select></label>
-      <label id="new-field">新好友名稱<input id="new-friend" maxlength="80" placeholder="輸入遊戲暱稱"></label></div>
+    <h2 class="friend-update-title">更新好友</h2>
+    <details id="report-queue" class="friend-update-card">
+      <summary>待審核回報 <span id="report-count"></span></summary>
+      <button type="button" id="copy-report-link">複製好友回報連結</button>
+      <div class="report-auth"><label>回報審核碼<input id="report-admin-key" type="password" autocomplete="off" placeholder="輸入審核碼"></label><button type="button" id="report-load">讀取回報</button></div>
+      <p id="report-queue-status" role="status"></p>
+      <div id="report-queue-actions" class="actions" hidden>
+        <button type="button" id="report-select-all">全選／取消全選</button>
+        <button type="button" id="report-approve" class="primary">通過並更新</button>
+        <button type="button" id="report-dismiss">略過所選</button>
+      </div>
+      <div id="report-queue-items"></div>
+    </details>
+    <form id="entry" class="friend-update-card">
+      <h3>LINE 留言快速更新</h3>
+      <p class="friend-update-help">貼上 LINE 複製的留言，再勾選對應的遊戲帳號。每則留言可以同時更新多個帳號。</p>
+      <label for="manual">留言或花名</label>
+      <textarea id="manual" rows="3" placeholder="直接貼上，例如：華彩樂旋 玉紫雪割草"></textarea>
+      <p class="friend-update-help">留言不需要固定格式。若留言本身寫了遊戲暱稱，也能不勾選帳號，直接比對。</p>
+      <div class="account-picker" id="batch-account-picker">
+        <label>搜尋遊戲帳號<input id="batch-account-search" type="search" placeholder="輸入部分暱稱或數字…" autocomplete="off"></label>
+        <div id="batch-account-results" class="account-results"></div>
+        <div id="batch-account-recent" class="account-recent"></div>
+        <div class="account-picked-title"><strong>已選帳號 <span id="batch-account-count">0</span></strong><button id="batch-account-clear" type="button" hidden>清空</button></div>
+        <div id="batch-account-selected" class="account-chips"></div>
+        <p class="friend-update-help">勾選的帳號會套用這一則留言的所有花名；若不同帳號有不同的花，請分開加入。</p>
+      </div>
+      <div class="batch-entry-actions"><button type="submit" class="primary" id="review-button">加入待更新清單</button><button id="jump-review" type="button" hidden>查看清單（<span id="batch-queue-count">0</span>）</button></div>
+      <p id="progress" role="status"></p>
+    </form>
+    <section id="review" class="friend-update-card" hidden>
+      <h3>待更新清單</h3><p id="target"></p>
+      <div id="review-rows"></div>
+      <datalist id="known-flowers"></datalist><datalist id="known-friends"></datalist>
+      <button type="button" id="add-row">新增一列</button> <button type="button" id="skip-unmatched">略過未確認列</button>
+      <p id="review-message" role="status"></p>
+      <div class="actions"><button type="button" id="back">繼續貼留言</button><button type="button" id="clear-review">清空清單</button><button class="primary" type="button" id="save">確認並儲存全部</button></div>
+    </section>
+    <details class="friend-management" id="friend-management-panel"><summary>好友管理</summary>      <div class="tools friend-fields"><label>管理好友<select id="friend"><option value="">新增好友</option></select></label>
+      <label id="new-field">新好友名稱<input id="new-friend" maxlength="80" placeholder="新增好友才填寫"></label></div>
       <details id="friend-management" class="friend-management" hidden>
         <summary>管理這位好友</summary>
         <fieldset id="friend-management-fields" style="border:0;padding:0;margin:10px 0 0;min-width:0">
@@ -221,21 +259,27 @@ body[data-active-view="stock"] .intro{display:none}
         </fieldset>
         <p id="friend-management-status" role="status"></p>
       </details>
-      <div class="upload"><label for="screenshots">上傳遊戲截圖</label><p>可選多張圖片。請確認截圖中顯示清楚的花名。</p><input type="file" id="screenshots" accept="image/*" multiple>
-      <div id="previews" class="previews"></div></div>
-      <label for="manual">手動輸入花名（選填）</label>
-      <textarea id="manual" rows="3" placeholder="每行一個花名，也可用頓號分隔"></textarea>
-      <button class="primary" id="review-button">前往確認</button>
-      <p id="progress" role="status"></p>
-    </form>
-    <section id="review" hidden>
-      <h2>確認花名</h2><p id="target"></p><div id="review-images" class="previews"></div>
-      <div id="review-rows"></div>
-      <button type="button" id="add-row">新增一列</button>
-      <details id="ocr-details" hidden><summary>查看原始辨識文字</summary><pre id="ocr-raw"></pre></details>
-      <p id="review-message" role="status"></p>
-      <div class="actions"><button type="button" id="back">返回上傳</button><button class="primary" type="button" id="save">確認並儲存</button></div>
-    </section>
+<button id="create-empty-friend" type="button">新增好友</button><p id="create-friend-status" role="status"></p></details>
+  </section>
+  <section id="report-page" class="page" hidden>
+    <h2 class="friend-update-title">好友花花回報</h2>
+    <div class="friend-update-card">
+      <div class="account-picker" id="report-account-picker">
+        <label>搜尋我的遊戲帳號<input id="report-account-search" type="search" placeholder="輸入部分暱稱或數字…" autocomplete="off"></label>
+        <div id="report-account-results" class="account-results"></div>
+        <div id="report-account-recent" class="account-recent"></div>
+        <div class="account-picked-title"><strong>已選帳號 <span id="report-account-count">0</span></strong><button type="button" id="report-account-clear" hidden>清空</button></div>
+        <div id="report-account-selected" class="account-chips"></div>
+        <p class="friend-update-help">可勾選多個帳號一起回報相同花種；不同花種請分次回報。</p>
+      </div>
+      <label>搜尋本次新增的花種<input id="report-search" type="search" placeholder="輸入花名關鍵字" autocomplete="off"></label>
+      <div id="report-search-results" class="report-search-results"></div>
+      <h3>本次回報 <span id="report-selected-count"></span></h3>
+      <div id="report-selected" class="report-chips"></div>
+      <p class="friend-update-help">送出後由管理員確認，才會加入好友花冊。已擁有的花不需要重複回報。</p>
+      <button type="button" id="report-submit" class="primary" disabled>送出回報</button>
+      <p id="report-status" role="status"></p>
+    </div>
   </section>
   <template id="card-friend-template">
     <form class="card-friend-form" hidden>
@@ -328,6 +372,7 @@ body[data-active-view="stock"] .intro{display:none}
   <button type="button" data-query="flower" aria-pressed="true"><span class="nav-icon search-symbol" aria-hidden="true"></span><span>搜花名</span></button>
   <button type="button" data-query="friend" aria-pressed="false"><span class="nav-icon people-symbol" aria-hidden="true"></span><span>找好友</span></button>
   <button id="stock-open" type="button" aria-controls="stock-dialog" aria-pressed="false"><span class="nav-icon stock-symbol" aria-hidden="true"></span><span>比對倉庫</span></button>
+  <button id="report-open" type="button" aria-controls="report-page" aria-pressed="false"><span class="nav-icon report-symbol" aria-hidden="true"></span><span>花花回報</span></button>
 </nav>
 <dialog id="admin-panel" class="flower-card-dialog" aria-labelledby="admin-panel-title">
   <h2 id="admin-panel-title">管理員登入</h2>
