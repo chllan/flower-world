@@ -6,6 +6,48 @@
   const search=$('report-search'),selected=new Set();
   const status=$('report-status'),submit=$('report-submit');
   let submitting=false, queue=[], reviewKey='', reviewing=false, queueEpoch=0;
+  let pendingTotal=null, pendingEpoch=0, pendingLastCheck=0, reviewAfterLogin=false;
+  const alertButton=$('report-alert');
+  function renderPending(failed=false){
+    $('report-count').textContent=(pendingTotal??queue.length)?'（'+(pendingTotal??queue.length)+'）':'';
+    alertButton.hidden=!failed&&!(pendingTotal>0);
+    alertButton.dataset.state=failed?'error':'pending';
+    $('report-alert-text').textContent=failed?'暫時無法確認待審核回報':pendingTotal>0?'有 '+pendingTotal.toLocaleString('zh-TW')+' 筆待審核回報':'';
+    $('report-alert-action').textContent=failed?'重新確認':'前往審核 ›';
+  }
+  async function refreshPending(force=false){
+    if(!base)return;
+    if(!force&&Date.now()-pendingLastCheck<10000)return;
+    pendingLastCheck=Date.now();
+    const epoch=++pendingEpoch;
+    try{
+      const response=await fetch(endpoint+'/status',{method:'GET',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw Error('status');
+      const data=await response.json();
+      if(data.version!==1||!Number.isSafeInteger(data.pending)||data.pending<0)throw Error('invalid status');
+      if(epoch!==pendingEpoch)return;
+      pendingTotal=data.pending;renderPending();
+    }catch{
+      if(epoch!==pendingEpoch)return;
+      pendingTotal=null;renderPending(true);
+    }
+  }
+  function openReview(){
+    show('editor');
+    const panel=$('report-queue');
+    panel.open=true;
+    panel.scrollIntoView({block:'start',behavior:'smooth'});
+  }
+  alertButton.onclick=()=>{
+    if(alertButton.dataset.state==='error'){refreshPending(true);return;}
+    if(adminToken){openReview();return;}
+    reviewAfterLogin=true;
+    $('admin-open').click();
+  };
+  $('admin-panel').addEventListener('close',()=>{if(!adminToken)reviewAfterLogin=false;});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPending(true);});
+  window.addEventListener('focus',()=>refreshPending());
+  setInterval(()=>{if(!document.hidden)refreshPending();},60000);
   async function request(path, body, key=''){
     if(!base)throw Error('回報服務尚未設定，請聯絡管理員。');
     const response=await fetch(endpoint+path,{method:'POST',headers:{'Content-Type':'application/json',...(key?{'X-Report-Admin-Key':key}:{})},
@@ -64,12 +106,26 @@
     }catch(error){
       status.textContent=(done?'已送出 '+done+' 個帳號，未送出的帳號已保留。 ':'')+(error.message||'回報失敗，請稍後再試。');
     }
-    finally{submitting=false;picker.setDisabled(false);refreshSelection();}
+    finally{submitting=false;picker.setDisabled(false);refreshSelection();refreshPending(true);}
   };
   const queueStatus=$('report-queue-status');
+  const keyInput=$('report-admin-key'), keyText=$('report-key-text'), keyShortcut=$('report-key-shortcut'), shortcutLabel=$('report-shortcut-label');
+  function setReportShortcut(enabled){
+    shortcutLabel.hidden=!enabled;
+    $('report-password-label').hidden=enabled;
+    keyShortcut.setAttribute('aria-expanded',String(enabled));
+    keyShortcut.textContent=enabled?'改用密碼欄位':'使用替代文字';
+    keyText.value='';keyInput.value='';
+  }
+  keyShortcut.onclick=()=>{
+    if(reviewing)return;
+    const enabled=shortcutLabel.hidden;
+    setReportShortcut(enabled);
+    (enabled?keyText:keyInput).focus();
+  };
   function validReport(row){return friends.includes(row.friend)&&flowers.has(canonical(row.flower));}
   function renderQueue(){
-    $('report-count').textContent=queue.length?'（'+queue.length+'）':'';
+    $('report-count').textContent=(pendingTotal??queue.length)?'（'+(pendingTotal??queue.length)+'）':'';
     $('report-queue-actions').hidden=!queue.length;
     $('report-queue-items').replaceChildren(...queue.map(row=>{
       const item=make('label',undefined,'report-queue-row');
@@ -82,19 +138,19 @@
   }
   function picked(){const ids=new Set([...$('report-queue-items').querySelectorAll('input:checked')].map(x=>x.value));return queue.filter(row=>ids.has(row.id));}
   function busy(value){
-    reviewing=value;for(const id of ['report-load','report-select-all','report-approve','report-dismiss','report-admin-key'])$(id).disabled=value;
+    reviewing=value;for(const id of ['report-load','report-select-all','report-approve','report-dismiss','report-admin-key','report-key-text','report-key-shortcut'])$(id).disabled=value;
     for(const input of $('report-queue-items').querySelectorAll('input'))input.disabled=value;
   }
   async function loadQueue(){
     if(!adminToken||reviewing)return;
-    const candidate=$('report-admin-key').value.trim()||reviewKey;
+    const candidate=(shortcutLabel.hidden?keyInput:keyText).value.trim()||reviewKey;
     if(!candidate){queueStatus.textContent='請輸入回報審核碼。';return;}
-    const epoch=queueEpoch;busy(true);queueStatus.textContent='正在讀取…';
+    const epoch=queueEpoch;setReportShortcut(false);busy(true);queueStatus.textContent='正在讀取…';
     try{
       const data=await request('/review',{version:1,action:'list'},candidate);
       if(!adminToken||epoch!==queueEpoch)return;
       if(!Array.isArray(data.reports))throw Error('回報資料格式異常。');
-      reviewKey=candidate;$('report-admin-key').value='';queue=data.reports;renderQueue();
+      reviewKey=candidate;queue=data.reports;renderQueue();refreshPending(true);
       queueStatus.textContent=queue.length?'已載入 '+queue.length+' 筆待審核回報。':'目前沒有待審核回報。';
     }catch(error){if(epoch===queueEpoch){queueStatus.textContent=error.message;}}
     finally{if(epoch===queueEpoch)busy(false);}
@@ -122,7 +178,7 @@
       if(!adminToken||epoch!==queueEpoch)return;
       await request('/review',{version:1,action:approve?'approve':'dismiss',ids:entries.map(row=>row.id)},reviewKey);
       if(epoch!==queueEpoch)return;
-      const done=new Set(entries.map(row=>row.id));queue=queue.filter(row=>!done.has(row.id));renderQueue();
+      const done=new Set(entries.map(row=>row.id));queue=queue.filter(row=>!done.has(row.id));renderQueue();refreshPending(true);
       queueStatus.textContent=approve?'已通過 '+entries.length+' 筆回報，新增 '+count+' 筆持有紀錄。':'已略過 '+entries.length+' 筆回報。';
     }catch(error){if(epoch===queueEpoch)queueStatus.textContent=(committed?'好友花冊已儲存，回報狀態尚未同步；可重試，已擁有的花會自動跳過。 ':'')+error.message;}
     finally{if(epoch===queueEpoch)busy(false);}
@@ -131,13 +187,15 @@
   $('report-dismiss').onclick=()=>review(false);
   document.addEventListener('flower-collection-updated',refreshSelection);
   document.addEventListener('flower-admin-updated',()=>{
-    if(!adminToken){queueEpoch++;reviewKey='';queue=[];$('report-admin-key').value='';queueStatus.textContent='';busy(false);renderQueue();}
+    if(!adminToken){queueEpoch++;reviewKey='';queue=[];reviewAfterLogin=false;setReportShortcut(false);queueStatus.textContent='';busy(false);renderQueue();}
+    else if(reviewAfterLogin){reviewAfterLogin=false;setTimeout(openReview,0);}
+    refreshPending(true);
   });
   $('copy-report-link').onclick=async()=>{
     const url=new URL(location.href);url.searchParams.set('report','1');url.hash='';
     try{await navigator.clipboard.writeText(url.href);queueStatus.textContent='已複製好友回報連結。';}
     catch{queueStatus.textContent='好友回報網址：'+url.href;}
   };
-  picker.render();refreshSelection();renderQueue();
+  picker.render();refreshSelection();renderQueue();refreshPending(true);
   if(new URLSearchParams(location.search).get('report')==='1')$('report-open').click();
 })();

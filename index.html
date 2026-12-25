@@ -14,7 +14,7 @@
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=inline-review-1"></script>
 <script defer src="./garden-ui.js?v=refined-garden-4"></script>
-<script defer src="./friend-reports.js?v=multi-account-2"></script>
+<script defer src="./friend-reports.js?v=report-alert-6"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
 .flower-card-button img{width:42px;height:42px;object-fit:cover}
@@ -138,7 +138,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=typography-5">
+<link rel="stylesheet" href="./garden-theme.css?v=report-alert-6">
 </head>
 <body>
 <header class="top">
@@ -148,6 +148,12 @@ body[data-active-view="stock"] .intro{display:none}
   </div>
 </header>
 <main class="wrap">
+  <div id="report-alert-region" aria-live="polite">
+    <button id="report-alert" type="button" hidden>
+      <span class="report-alert-message"><span class="report-alert-dot" aria-hidden="true"></span><span id="report-alert-text"></span></span>
+      <span id="report-alert-action" class="report-alert-action"></span>
+    </button>
+  </div>
   <section class="intro" aria-label="花庫總覽">
     <div class="stats" id="flower-stats" aria-busy="true"><div><strong id="flower-count">—</strong><span>圖鑑花種</span></div><div><strong id="friend-count">—</strong><span>位好友</span></div></div>
     <div class="grade-totals" aria-label="各品級花種數量">
@@ -211,7 +217,12 @@ body[data-active-view="stock"] .intro{display:none}
     <details id="report-queue" class="friend-update-card">
       <summary>待審核回報 <span id="report-count"></span></summary>
       <button type="button" id="copy-report-link">複製好友回報連結</button>
-      <div class="report-auth"><label>回報審核碼<input id="report-admin-key" type="password" autocomplete="off" placeholder="輸入審核碼"></label><button type="button" id="report-load">讀取回報</button></div>
+      <div class="report-auth">
+        <label id="report-password-label">回報審核碼<input id="report-admin-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="輸入審核碼"></label>
+        <label id="report-shortcut-label" hidden>用替代文字輸入審核碼<textarea id="report-key-text" rows="1" autocomplete="off" autocorrect="on" autocapitalize="off" spellcheck="true" placeholder="輸入 iPhone 設定的縮寫"></textarea></label>
+        <button type="button" id="report-load">讀取回報</button>
+        <button type="button" id="report-key-shortcut" class="report-shortcut-toggle" aria-controls="report-shortcut-label" aria-expanded="false">使用替代文字</button>
+      </div>
       <p id="report-queue-status" role="status"></p>
       <div id="report-queue-actions" class="actions" hidden>
         <button type="button" id="report-select-all">全選／取消全選</button>

@@ -422,3 +422,26 @@ button, input, select, textarea {
   font-weight: 600;
   letter-spacing: .005em;
 }
+
+
+/* Public aggregate only; authenticated review stays within the management view. */
+#report-alert-region:has(#report-alert[hidden]) { display:none; }
+#report-alert[hidden], .report-auth label[hidden] { display:none!important; }
+#report-alert {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; min-height:44px; margin:0 0 10px; padding:9px 13px;
+  background:#fff6df; color:#77572d; border:1px solid #e7d3aa;
+  border-radius:13px; text-align:left; font-size:.86rem; font-weight:600;
+}
+.report-alert-message {display:flex; align-items:center; gap:8px; min-width:0;}
+.report-alert-dot {flex:none; width:8px; height:8px; border-radius:50%; background:#b77d3b;}
+.report-alert-action {white-space:nowrap; flex:none; font-size:.78rem;}
+#report-alert[data-state="error"] {background:#fffefa; color:#63745e; border-color:#dddcd0;}
+#report-alert[data-state="error"] .report-alert-dot {background:#8c9985;}
+#report-queue {scroll-margin-top:16px;}
+.report-auth .report-shortcut-toggle {
+  grid-column:1/-1; justify-self:start; min-height:36px;
+  border:0; padding:5px 2px; background:transparent; color:#536e4d;
+  font-size:.85rem; text-decoration:underline; text-underline-offset:3px;
+}
+#report-key-text {min-height:42px; resize:vertical; width:100%; box-sizing:border-box;}
