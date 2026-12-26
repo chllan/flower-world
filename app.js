@@ -240,14 +240,12 @@ function render() {
   const currentFriend = $('catalog-current-friend');
   currentFriend.hidden = !selected;
   currentFriend.textContent = selected ? '好友：' + selected : '';
-  $('catalog-heading').textContent = selected ? selected + ' 的花朵圖鑑' : '花朵圖鑑';
   $('friend-back').hidden = !selected;
   $('friend-flower-check-controls').hidden = !selected;
   $('catalog-results').hidden = friendMode && !selected;
   document.querySelector('#catalog .grade-filter').hidden = friendMode && !selected;
   if (friendMode && !selected) {
     catalogFlowers = [];
-    $('summary').textContent = '';
     document.dispatchEvent(new Event('flower-collection-updated'));
     return;
   }
@@ -261,7 +259,6 @@ function render() {
       (!grade || (flower.grade === '普品' ? '普通' : flower.grade || 'ungraded') === grade);
   });
   catalogFlowers = groupFlowerNames(matches).map(name => [name,flowers.get(name)]);
-  $('summary').textContent = (selected ? selected + ' · ' : '') + catalogFlowers.length + ' 個花種';
   const table = $('inventory');
   let cardsShown = false;
   if (mode === 'cards' && renderCatalogCards) {

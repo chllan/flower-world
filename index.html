@@ -14,11 +14,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=docked-search-4"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=friend-overview-5"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=stock-copy-2"></script>
-<script defer src="./garden-ui.js?v=refined-garden-4"></script>
+<script defer src="./garden-ui.js?v=friend-overview-5"></script>
 <script defer src="./friend-reports.js?v=sticky-search-1"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
@@ -143,7 +143,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=docked-search-4">
+<link rel="stylesheet" href="./garden-theme.css?v=friend-overview-5">
 </head>
 <body>
 <header class="top">
@@ -161,12 +161,17 @@ body[data-active-view="stock"] .intro{display:none}
   </div>
   <section class="intro" aria-label="花庫總覽">
     <div class="stats" id="flower-stats" aria-busy="true"><div><strong id="flower-count">—</strong><span>圖鑑花種</span></div><div><strong id="friend-count">—</strong><span>位好友</span></div></div>
+    <div id="friend-collection-overview" class="friend-collection-overview" hidden>
+      <h2 id="friend-collection-title"></h2>
+      <div class="friend-collection-total"><span>總花數</span><strong id="friend-collection-count">—</strong><span>種</span></div>
+    </div>
     <div class="grade-totals" aria-label="各品級花種數量">
       <button type="button" data-summary-grade="仙品" aria-label="仙品"><span>仙</span><strong>—</strong></button>
       <button type="button" data-summary-grade="華品" aria-label="華品"><span>華</span><strong>—</strong></button>
       <button type="button" data-summary-grade="珍品" aria-label="珍品"><span>珍</span><strong>—</strong></button>
       <button type="button" data-summary-grade="普通" aria-label="普品"><span>普</span><strong>—</strong></button>
       <button type="button" data-summary-grade="凡品" aria-label="凡品"><span>凡</span><strong>—</strong></button>
+      <button type="button" data-summary-grade="ungraded" aria-label="未分類" hidden><span>未</span><strong>—</strong></button>
     </div>
   </section>
   <div class="flower-toolbar" id="garden-tools" hidden>
@@ -221,8 +226,6 @@ body[data-active-view="stock"] .intro{display:none}
     <div class="catalog-view-options">
       <label>顯示方式<select id="layout"><option value="cards">收藏卡片</option><option value="list">持有人清單</option><option value="matrix">好友持有矩陣</option></select></label>
     </div>
-    <h2 id="catalog-heading" class="catalog-heading">花朵圖鑑</h2>
-    <div class="results"><p id="summary"></p></div>
     <p id="catalog-card-status" role="status" hidden>花卡尚未顯示，這裡可以先查花名和擁有者。</p>
     <div id="catalog-cards" class="flower-grid" tabindex="0" role="region" aria-label="花種卡片" hidden></div>
     <div class="table-frame" tabindex="0" aria-label="花種及好友持有紀錄"><table id="inventory"></table></div>

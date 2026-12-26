@@ -20,6 +20,7 @@
     catalog.querySelector('.friend-filter').hidden = mode !== 'friend';
     $('query-heading').textContent = mode === 'friend' ? '找好友' : '搜花名';
     $('query-caption').textContent = mode === 'friend' ? '查看好友的收藏' : '查看擁有者';
+    refreshTotals();
     for (const button of document.querySelectorAll('[data-query]')) {
       button.setAttribute('aria-pressed', String(button.dataset.query === mode && view === 'catalog'));
     }
@@ -44,14 +45,27 @@
     button.onclick = () => setMode(button.dataset.query);
   }
   function refreshTotals() {
+    const selected = view === 'catalog' && catalogQueryMode === 'friend' ? filter.value : '';
+    $('flower-stats').hidden = Boolean(selected);
+    $('friend-collection-overview').hidden = !selected;
+    $('friend-collection-title').textContent = selected ? selected + '的花朵圖鑑' : '';
+    // Count the whole collection, not the temporarily filtered search results.
     const totals = new Map();
+    let total = 0;
+    const grades = ['仙品','華品','珍品','普通','凡品'];
     for (const flower of flowers.values()) {
-      const grade = flower.grade === '普品' ? '普通' : flower.grade;
+      if (selected && !flower.owners.has(selected)) continue;
+      total++;
+      const normalized = flower.grade === '普品' ? '普通' : flower.grade;
+      const grade = grades.includes(normalized) ? normalized : 'ungraded';
       totals.set(grade,(totals.get(grade)||0)+1);
     }
+    $('friend-collection-count').textContent = total.toLocaleString('zh-TW');
     for (const button of document.querySelectorAll('[data-summary-grade]')) {
       const grade = button.dataset.summaryGrade;
-      button.querySelector('strong').textContent = (totals.get(grade)||0).toLocaleString('zh-TW');
+      const amount = totals.get(grade) || 0;
+      if (grade === 'ungraded') button.hidden = !selected || !amount;
+      button.querySelector('strong').textContent = amount.toLocaleString('zh-TW');
       button.setAttribute('aria-pressed',String($('catalog-grade').value===grade));
     }
   }
@@ -66,6 +80,5 @@
   document.addEventListener('flower-collection-updated',refreshTotals);
   document.addEventListener('flower-catalog-updated',syncMode);
   document.addEventListener('flower-query-mode-updated',syncMode);
-  refreshTotals();
   syncMode();
 })();

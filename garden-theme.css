@@ -539,10 +539,21 @@ body[data-active-view="catalog"]{padding-bottom:0}
   color:#405940;font-size:.94rem;line-height:1.4;
   font-weight:700;overflow-wrap:anywhere;
 }
-#catalog[data-query-mode=friend][data-friend-selected=true] #catalog-heading{
-  font-size:clamp(1.48rem,5vw,2rem);line-height:1.35;
-  margin:10px 0 5px;overflow-wrap:anywhere;
+/* Friend details reuse the top summary card, with collection-wide counts. */
+#flower-stats[hidden],#friend-collection-overview[hidden],.grade-totals button[hidden]{display:none!important}
+.friend-collection-overview{text-align:center;margin:4px 0 13px}
+.friend-collection-overview h2{
+  margin:0 0 7px;color:#354b38;font-family:var(--serif);
+  font-size:clamp(1.48rem,5.4vw,2.1rem);font-weight:700;line-height:1.4;
+  overflow-wrap:anywhere;letter-spacing:.025em;
 }
+.friend-collection-total{display:flex;align-items:baseline;justify-content:center;gap:6px;color:#697663;font-size:.88rem;font-weight:600}
+.friend-collection-total strong{font:400 clamp(1.85rem,5.5vw,2.65rem)/1.1 Georgia,serif;color:#435d40;font-variant-numeric:tabular-nums}
+.grade-totals:has([data-summary-grade="ungraded"]:not([hidden])){grid-template-columns:repeat(6,minmax(0,1fr))}
+.grade-totals button[data-summary-grade="ungraded"]{background:#eeeee8;color:#727666;border-color:#dcded5}
+#catalog[data-query-mode=friend][data-friend-selected=true] .catalog-topline{display:none}
+#catalog[data-query-mode=friend][data-friend-selected=true]{margin-top:0}
+
 #catalog[data-query-mode=friend][data-friend-selected=true] .friend-filter{display:none!important}
 #catalog[data-query-mode=friend][data-friend-selected=true]{padding-bottom:calc(154px + env(safe-area-inset-bottom,0px))}
 #catalog #friend-filter-status:not(:empty){margin:8px 0}
