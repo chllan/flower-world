@@ -110,7 +110,6 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));background:radi
 @media(max-width:620px){#catalog .grade-options{gap:4px}#catalog .grade-options button{min-width:0;min-height:38px;padding:5px 0}.grade-totals button{font-size:.86rem}.brand-lockup{gap:8px}.brand-lockup h1{font-size:1.08rem}.mark{width:44px;height:44px}#garden-tools-toggle{padding-inline:9px;font-size:.75rem}}
 
 .stock-contribution{margin:12px 0;padding:12px;border:1px solid #dce4d5;border-radius:13px;background:#f3f6ec}
-.stock-contribution h3{font-size:.98rem;margin:0 0 8px;color:#456342}
 .stock-contribution .actions{gap:7px}
 .stock-contribution button{font-size:.84rem;min-height:38px}
 .stock-contribution p{font-size:.78rem;color:#61745d;margin:7px 0 0}
@@ -513,12 +512,21 @@ button, input, select, textarea {
 /* Keep the friend search and its flower filter visually consistent. */
 #catalog .friend-flower-check-controls{min-width:0;grid-column:1/-1}
 
-/* Keep only the active search and grade controls at the top of the scrolling page. */
+/* Reserve the search controls' original space while pinned to the viewport. */
+#catalog-tools-slot{
+  margin:-2px 0 10px;min-width:0;
+  --catalog-top-inset:env(safe-area-inset-top,0px);
+}
 #catalog .tools{
-  position:-webkit-sticky;position:sticky;
-  top:env(safe-area-inset-top,0px);z-index:12;
-  background:#f7f3e9;gap:9px;padding:9px 0 10px;margin:-2px 0 10px;
+  position:relative;
+  background:#f7f3e9;gap:9px;padding:9px 0 10px;margin:0;
   border-bottom:1px solid #e2dfd1;
+}
+#catalog .tools.is-pinned{
+  position:fixed;top:env(safe-area-inset-top,0px);
+  left:var(--catalog-tools-left);width:var(--catalog-tools-width);
+  box-sizing:border-box;max-width:none;margin:0;z-index:19;
+  box-shadow:0 5px 14px #354b3910;
 }
 #catalog[data-query-mode=friend][data-friend-selected=true] .friend-filter{display:none!important}
 #catalog[data-query-mode=friend][data-friend-selected=true]{padding-bottom:52px}

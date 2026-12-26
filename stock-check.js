@@ -231,7 +231,7 @@
     submitCorrections.disabled=!corrections.length || publicSubmitting;
     submitCorrections.textContent=publicSubmitting?'正在上傳…':'上傳辨識修正'+(corrections.length?'（'+corrections.length+'）':'');
     $('stock-contribution-hint').textContent=publicEndpoint
-      ? '所有人都可上傳倉庫辨識修正；不會更動圖鑑名稱或好友資料。'
+      ? '所有人都可上傳倉庫辨識修正。'
       : '公開同步尚未設定，修正會暫存於此裝置。';
     $('stock-corrections-list').hidden=!corrections.length;
     $('stock-corrections-items').replaceChildren(...corrections.map(entry=>{

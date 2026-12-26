@@ -14,10 +14,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=sticky-search-1"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=fixed-search-2"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
-<script defer src="./stock-check.js?v=inline-review-1"></script>
+<script defer src="./stock-check.js?v=stock-copy-2"></script>
 <script defer src="./garden-ui.js?v=refined-garden-4"></script>
 <script defer src="./friend-reports.js?v=sticky-search-1"></script>
 <style>
@@ -143,7 +143,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=sticky-search-1">
+<link rel="stylesheet" href="./garden-theme.css?v=fixed-search-2">
 </head>
 <body>
 <header class="top">
@@ -186,7 +186,8 @@ body[data-active-view="stock"] .intro{display:none}
   <p id="connection" role="status">正在載入花冊…</p>
   <section id="catalog" class="page" data-query-mode="flower" data-friend-selected="false" hidden>
     <div class="catalog-topline"><h2 id="query-heading">搜花名</h2><span id="query-caption">查看擁有者</span></div>
-    <div class="tools">
+    <div id="catalog-tools-slot">
+    <div class="tools" id="catalog-tools">
       <div class="flower-search">
         <label for="search" class="visually-hidden">搜尋花名</label>
         <div class="flower-search-box">
@@ -209,7 +210,8 @@ body[data-active-view="stock"] .intro{display:none}
           <button type="button" data-clear-search="friend-check-flower-search" aria-label="清除好友花名搜尋">×</button>
         </div>
       </div>
-      <div class="grade-filter"><span id="catalog-grade-label">品級</span><select aria-labelledby="catalog-grade-label" id="catalog-grade"><option value="">全部品級</option><option>仙品</option><option>華品</option><option>珍品</option><option>普通</option><option>凡品</option><option value="ungraded">未分類</option></select><div class="grade-options" role="group" aria-labelledby="catalog-grade-label" hidden></div></div>
+      <div class="grade-filter"><span id="catalog-grade-label" class="visually-hidden">品級</span><select aria-labelledby="catalog-grade-label" id="catalog-grade"><option value="">全部品級</option><option>仙品</option><option>華品</option><option>珍品</option><option>普通</option><option>凡品</option><option value="ungraded">未分類</option></select><div class="grade-options" role="group" aria-labelledby="catalog-grade-label" hidden></div></div>
+    </div>
     </div>
     <p id="friend-filter-status" role="status"></p>
     <div id="friend-results" aria-label="好友搜尋結果" class="friend-results" hidden></div>
@@ -437,7 +439,6 @@ body[data-active-view="stock"] .intro{display:none}
   <p class="stock-help">多張截圖會合併比對。請讓花朵格子完整入鏡；未辨識的花可直接填寫花名並儲存。</p>
   <p id="stock-status" role="status"></p>
   <div class="stock-contribution">
-    <h3>辨識修正</h3>
     <div class="actions">
       <button id="stock-submit-corrections" type="button" hidden disabled>上傳辨識修正</button>
       <button id="stock-import-corrections" type="button" hidden>匯入修正檔</button>

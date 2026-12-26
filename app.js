@@ -1498,3 +1498,52 @@ const initialSharedLoad = (async () => {
 })();
 setInterval(() => { if (!document.hidden) refreshShared(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshShared(); });
+
+// Pin the active catalog tools to the viewport, rather than their section's end.
+(function initCatalogFixedTools() {
+  const catalog = $('catalog');
+  const slot = $('catalog-tools-slot');
+  const tools = $('catalog-tools');
+  if (!catalog || !slot || !tools) return;
+  let scheduled = false;
+  function unpin() {
+    tools.classList.remove('is-pinned');
+    slot.style.height = '';
+    tools.style.removeProperty('--catalog-tools-left');
+    tools.style.removeProperty('--catalog-tools-width');
+  }
+  function sync() {
+    if (catalog.hidden || !slot.getClientRects().length) {
+      unpin();
+      return;
+    }
+    const rect = slot.getBoundingClientRect();
+    const inset = parseFloat(getComputedStyle(slot).getPropertyValue('--catalog-top-inset')) || 0;
+    if (rect.top > inset) {
+      unpin();
+      return;
+    }
+    // Match the placeholder's width and retain its height to prevent jumps.
+    tools.style.setProperty('--catalog-tools-left', rect.left + 'px');
+    tools.style.setProperty('--catalog-tools-width', rect.width + 'px');
+    tools.classList.add('is-pinned');
+    const height = tools.getBoundingClientRect().height + 'px';
+    if (slot.style.height !== height) slot.style.height = height;
+  }
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      sync();
+    });
+  }
+  window.addEventListener('scroll', schedule, {passive:true});
+  window.addEventListener('resize', schedule, {passive:true});
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', schedule, {passive:true});
+  for (const event of ['flower-collection-updated', 'flower-catalog-updated', 'flower-query-mode-updated']) {
+    document.addEventListener(event, schedule);
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(schedule).observe(tools);
+  schedule();
+})();
