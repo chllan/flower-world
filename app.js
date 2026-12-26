@@ -44,7 +44,7 @@ function selectOptions(select, options) {
 }
 const friendFilterSearch = $('friend-filter-search');
 const friendFlowerSearch = $('friend-check-flower-search');
-let friendCheckOwner = '';
+let friendCheckOwner = '', friendListQuery = '', friendListScroll = 0;
 
 function resetFriendFlowerCheck() {
   friendFlowerSearch.value = '';
@@ -64,7 +64,7 @@ function refreshFriendFilter() {
   selectOptions(filter, friends);
   const current = filter.value;
   const list = $('friend-results');
-  const showChoices = catalogQueryMode === 'friend' && (!current || key(current) !== query);
+  const showChoices = catalogQueryMode === 'friend' && !current;
   list.hidden = !showChoices;
   $('friend-filter-status').textContent = showChoices && !matches.length ? '找不到符合的好友' : '';
   if (showChoices) {
@@ -78,7 +78,7 @@ function refreshFriendFilter() {
       const text=make('span',name,'friend-result-name');
       const count=make('small',(totals.get(name)||0)+' 種花','friend-result-count');
       button.append(text,count);
-      button.onclick=()=>{chooseFriendFilter(name);updateFilter();};
+      button.onclick=()=>{openFriendCollection(name);};
       return button;
     }));
   } else {
@@ -88,14 +88,39 @@ function refreshFriendFilter() {
 }
 
 function chooseFriendFilter(name) {
-  catalogQueryMode = 'friend';
   const selected = friends.includes(name) ? name : '';
+  if (selected && catalogQueryMode === 'friend' && !filter.value) {
+    // Keep the friend list exactly as it was before opening a collection.
+    friendListQuery = friendFilterSearch.value;
+    friendListScroll = window.scrollY || 0;
+  } else if (selected && catalogQueryMode !== 'friend') {
+    friendListQuery = '';
+    friendListScroll = 0;
+  }
+  catalogQueryMode = 'friend';
   setFriendCheckOwner(selected);
   friendFilterSearch.value = selected;
   selectOptions(filter, friends);
   filter.value = selected;
   refreshFriendFilter();
   document.dispatchEvent(new Event('flower-query-mode-updated'));
+}
+
+function openFriendCollection(name) {
+  chooseFriendFilter(name);
+  updateFilter();
+  window.scrollTo({top:0, behavior:'auto'});
+}
+
+function returnToFriendList() {
+  if (catalogQueryMode !== 'friend' || !filter.value) return;
+  filter.value = '';
+  setFriendCheckOwner('');
+  friendFilterSearch.value = friendListQuery;
+  refreshFriendFilter();
+  document.dispatchEvent(new Event('flower-query-mode-updated'));
+  updateFilter();
+  window.scrollTo({top:friendListScroll, behavior:'auto'});
 }
 
 function initializeGradeButtons(id) {
@@ -211,6 +236,8 @@ function render() {
   const selected = friendMode ? filter.value : '';
   if (friendMode) setFriendCheckOwner(selected);
   const term = friendMode ? (selected ? key(friendFlowerSearch.value) : '') : key(search.value);
+  $('catalog').dataset.friendSelected = String(Boolean(selected));
+  $('friend-back').hidden = !selected;
   $('friend-flower-check-controls').hidden = !selected;
   $('catalog-results').hidden = friendMode && !selected;
   document.querySelector('#catalog .grade-filter').hidden = friendMode && !selected;
@@ -272,7 +299,7 @@ function render() {
       for (const person of friends.filter(p => f.owners.has(p))) {
         const button = make('button',person,'owner');
         button.type = 'button';
-        button.onclick = () => { chooseFriendFilter(person); updateFilter(); };
+        button.onclick = () => openFriendCollection(person);
         ownership.append(button);
       }
       if (!f.owners.size) ownership.textContent = '—';
@@ -742,6 +769,7 @@ for (const button of document.querySelectorAll('[data-clear-search]')) {
 }
 search.oninput = filter.onchange = $('layout').onchange = $('catalog-grade').onchange = updateFilter;
 friendFlowerSearch.oninput = updateFilter;
+$('friend-back').onclick = returnToFriendList;
 friendFilterSearch.oninput = () => {
   // If the user starts another friend search, remove the previous selection immediately.
   if (key(friendFilterSearch.value) !== key(filter.value)) filter.value = '';
@@ -756,8 +784,7 @@ friendFilterSearch.onkeydown = event => {
   const matches = refreshFriendFilter();
   const match = matches.find(name => key(name) === query) || (matches.length === 1 ? matches[0] : '');
   if (!match) return;
-  chooseFriendFilter(match);
-  updateFilter();
+  openFriendCollection(match);
 };
 initializeGradeButtons('catalog-grade');
 function updateFriendManagement() {

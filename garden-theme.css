@@ -512,3 +512,35 @@ button, input, select, textarea {
 
 /* Keep the friend search and its flower filter visually consistent. */
 #catalog .friend-flower-check-controls{min-width:0;grid-column:1/-1}
+
+/* Keep only the active search and grade controls at the top of the scrolling page. */
+#catalog .tools{
+  position:-webkit-sticky;position:sticky;
+  top:env(safe-area-inset-top,0px);z-index:12;
+  background:#f7f3e9;gap:9px;padding:9px 0 10px;margin:-2px 0 10px;
+  border-bottom:1px solid #e2dfd1;
+}
+#catalog[data-query-mode=friend][data-friend-selected=true] .friend-filter{display:none!important}
+#catalog[data-query-mode=friend][data-friend-selected=true]{padding-bottom:52px}
+#catalog #friend-filter-status:not(:empty){margin:8px 0}
+#catalog #friend-results{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+#catalog .friend-result{
+  align-items:center;text-align:center;justify-content:center;
+  padding:10px 5px;min-height:66px;gap:4px;
+}
+#catalog .friend-result::after{content:none;display:none}
+#catalog .friend-result-name{max-width:100%;font-size:.92rem;overflow-wrap:anywhere;word-break:break-word}
+#catalog .friend-result-count{font-size:.72rem;line-height:1.3}
+#friend-back{
+  position:fixed;left:max(14px,calc((100vw - 1000px)/2));
+  bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:21;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;padding:9px 15px;border-radius:24px;border:1px solid #b8c9ac;
+  background:#5e7655;color:#fffdf8;box-shadow:0 5px 16px #354b3935;
+  font-size:.87rem;white-space:nowrap;
+}
+#friend-back span{font-size:1.14rem;line-height:1}
+.report-search-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px;margin:5px 0}
+.report-search-line #report-search{min-width:0;margin:0}
+.report-search-line #report-search-clear{min-height:44px;white-space:nowrap;padding:8px 13px;color:#526a4b;border-color:#d3ddcb}
+@media(max-width:380px){#catalog #friend-results{gap:6px}#catalog .friend-result{padding:9px 3px}#catalog .friend-result-name{font-size:.84rem}}

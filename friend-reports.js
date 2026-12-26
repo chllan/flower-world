@@ -97,7 +97,7 @@
     for(const name of candidates){
       const missing=accounts.filter(account=>!flowers.get(name).owners.has(account)).length;
       const button=make('button',name+(accounts.length>1?'（'+missing+' 個帳號）':''),'report-flower-choice');button.type='button';button.disabled=selected.size>=20||submitting;
-      button.onclick=()=>{if(selected.size<20){selected.add(name);search.value='';refreshSelection();search.focus();}};list.append(button);
+      button.onclick=()=>{if(!button.disabled&&selected.size<20){selected.add(name);refreshSelection();}};list.append(button);
     }
     $('report-selected-count').textContent=selected.size+' / 20';
     $('report-selected').replaceChildren();
@@ -110,8 +110,15 @@
     submit.disabled=!base||!valid||!selected.size||submitting;
     submit.textContent=accounts.length>1?'送出 '+accounts.length+' 個帳號的回報':'送出回報';
     search.disabled=!valid||submitting;
+    $('report-search-clear').disabled=!search.value||submitting;
   }
   search.oninput=refreshSelection;
+  $('report-search-clear').onclick=()=>{
+    if(submitting)return;
+    search.value='';
+    refreshSelection();
+    if(!search.disabled)search.focus();
+  };
   $('report-open').onclick=()=>{show('report');picker.render();refreshSelection();if(!base)status.textContent='回報服務尚未設定。';window.scrollTo({top:0,behavior:'smooth'});};
   submit.onclick=async()=>{
     if(submit.disabled)return;

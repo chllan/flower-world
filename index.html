@@ -14,12 +14,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=friend-flower-search-3"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=sticky-search-1"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=inline-review-1"></script>
 <script defer src="./garden-ui.js?v=refined-garden-4"></script>
-<script defer src="./friend-reports.js?v=recent-flowers-8"></script>
+<script defer src="./friend-reports.js?v=sticky-search-1"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
 .flower-card-button img{width:42px;height:42px;object-fit:cover}
@@ -143,7 +143,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=friend-flower-search-3">
+<link rel="stylesheet" href="./garden-theme.css?v=sticky-search-1">
 </head>
 <body>
 <header class="top">
@@ -184,7 +184,7 @@ body[data-active-view="stock"] .intro{display:none}
   </div>
   <p id="shared-status" role="status"></p>
   <p id="connection" role="status">正在載入花冊…</p>
-  <section id="catalog" class="page" data-query-mode="flower" hidden>
+  <section id="catalog" class="page" data-query-mode="flower" data-friend-selected="false" hidden>
     <div class="catalog-topline"><h2 id="query-heading">搜花名</h2><span id="query-caption">查看擁有者</span></div>
     <div class="tools">
       <div class="flower-search">
@@ -201,8 +201,6 @@ body[data-active-view="stock"] .intro{display:none}
           <input id="friend-filter-search" type="search" placeholder="輸入好友名稱…" autocomplete="off" aria-controls="friend-results">
           <button type="button" data-clear-search="friend-filter-search" aria-label="清除搜尋好友文字">×</button>
         </div>
-        <span id="friend-filter-status" role="status"></span>
-        <div id="friend-results" aria-label="好友搜尋結果" class="friend-results"></div>
       </div>
       <div id="friend-flower-check-controls" class="friend-flower-check-controls" hidden>
         <label for="friend-check-flower-search" class="visually-hidden">搜尋這位好友的花</label>
@@ -213,6 +211,9 @@ body[data-active-view="stock"] .intro{display:none}
       </div>
       <div class="grade-filter"><span id="catalog-grade-label">品級</span><select aria-labelledby="catalog-grade-label" id="catalog-grade"><option value="">全部品級</option><option>仙品</option><option>華品</option><option>珍品</option><option>普通</option><option>凡品</option><option value="ungraded">未分類</option></select><div class="grade-options" role="group" aria-labelledby="catalog-grade-label" hidden></div></div>
     </div>
+    <p id="friend-filter-status" role="status"></p>
+    <div id="friend-results" aria-label="好友搜尋結果" class="friend-results" hidden></div>
+    <button type="button" id="friend-back" class="friend-back" hidden><span aria-hidden="true">←</span> 返回好友</button>
     <div id="catalog-results">
     <div class="catalog-view-options">
       <label>顯示方式<select id="layout"><option value="cards">收藏卡片</option><option value="list">持有人清單</option><option value="matrix">好友持有矩陣</option></select></label>
@@ -371,7 +372,11 @@ body[data-active-view="stock"] .intro{display:none}
           <div id="report-quick-new-list" class="report-quick-list"></div>
         </div>
       </section>
-      <label>搜尋其他花種<input id="report-search" type="search" placeholder="輸入花名關鍵字" autocomplete="off"></label>
+      <label for="report-search">搜尋其他花種</label>
+      <div class="report-search-line">
+        <input id="report-search" type="search" placeholder="輸入花名關鍵字" autocomplete="off" aria-controls="report-search-results">
+        <button type="button" id="report-search-clear" aria-label="清除花種搜尋關鍵字">清除</button>
+      </div>
       <div id="report-search-results" class="report-search-results"></div>
       <h3>本次回報 <span id="report-selected-count"></span></h3>
       <div id="report-selected" class="report-chips"></div>
