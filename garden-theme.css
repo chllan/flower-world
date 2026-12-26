@@ -512,24 +512,29 @@ button, input, select, textarea {
 /* Keep the friend search and its flower filter visually consistent. */
 #catalog .friend-flower-check-controls{min-width:0;grid-column:1/-1}
 
-/* Reserve the search controls' original space while pinned to the viewport. */
-#catalog-tools-slot{
-  margin:-2px 0 10px;min-width:0;
-  --catalog-top-inset:env(safe-area-inset-top,0px);
-}
+/* Let the browser pin the entire search group without scroll-event layout writes.
+   The catalog itself includes the bottom navigation clearance, so its sticky
+   child stays pinned through the final row of results. */
+body[data-active-view="catalog"]{padding-bottom:0}
+#catalog{padding-bottom:calc(102px + env(safe-area-inset-bottom,0px))}
 #catalog .tools{
-  position:relative;
-  background:#f7f3e9;gap:9px;padding:9px 0 10px;margin:0;
+  position:-webkit-sticky;position:sticky;
+  top:env(safe-area-inset-top,0px);z-index:19;
+  background:#f7f3e9;gap:7px;padding:9px 0 10px;margin:-2px 0 10px;
   border-bottom:1px solid #e2dfd1;
+  transition:none;
 }
-#catalog .tools.is-pinned{
-  position:fixed;top:env(safe-area-inset-top,0px);
-  left:var(--catalog-tools-left);width:var(--catalog-tools-width);
-  box-sizing:border-box;max-width:none;margin:0;z-index:19;
-  box-shadow:0 5px 14px #354b3910;
+#catalog .catalog-current-friend{
+  margin:0;padding:0 4px;grid-column:1/-1;
+  color:#405940;font-size:.94rem;line-height:1.4;
+  font-weight:700;overflow-wrap:anywhere;
+}
+#catalog[data-query-mode=friend][data-friend-selected=true] #catalog-heading{
+  font-size:clamp(1.48rem,5vw,2rem);line-height:1.35;
+  margin:10px 0 5px;overflow-wrap:anywhere;
 }
 #catalog[data-query-mode=friend][data-friend-selected=true] .friend-filter{display:none!important}
-#catalog[data-query-mode=friend][data-friend-selected=true]{padding-bottom:52px}
+#catalog[data-query-mode=friend][data-friend-selected=true]{padding-bottom:calc(154px + env(safe-area-inset-bottom,0px))}
 #catalog #friend-filter-status:not(:empty){margin:8px 0}
 #catalog #friend-results{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
 #catalog .friend-result{
