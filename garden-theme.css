@@ -508,3 +508,7 @@ button, input, select, textarea {
 .report-recall-results button[aria-pressed=true],.report-recall-selected button {background:#e3eddb;color:#355932;border-color:#b8c9af;}
 .report-recall-selected {min-height:35px;margin:7px 0 14px;}
 #report-featured-save {width:100%;min-height:44px;}
+
+
+/* Keep the friend search and its flower filter visually consistent. */
+#catalog .friend-flower-check-controls{min-width:0;grid-column:1/-1}

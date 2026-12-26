@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=recall-picker-10"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=friend-flower-search-3"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=inline-review-1"></script>
@@ -143,7 +143,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=recall-picker-9">
+<link rel="stylesheet" href="./garden-theme.css?v=friend-flower-search-3">
 </head>
 <body>
 <header class="top">
@@ -203,6 +203,13 @@ body[data-active-view="stock"] .intro{display:none}
         </div>
         <span id="friend-filter-status" role="status"></span>
         <div id="friend-results" aria-label="好友搜尋結果" class="friend-results"></div>
+      </div>
+      <div id="friend-flower-check-controls" class="friend-flower-check-controls" hidden>
+        <label for="friend-check-flower-search" class="visually-hidden">搜尋這位好友的花</label>
+        <div class="flower-search-box">
+          <input id="friend-check-flower-search" type="search" placeholder="搜尋這位好友的花名…" autocomplete="off" aria-controls="catalog-results">
+          <button type="button" data-clear-search="friend-check-flower-search" aria-label="清除好友花名搜尋">×</button>
+        </div>
       </div>
       <div class="grade-filter"><span id="catalog-grade-label">品級</span><select aria-labelledby="catalog-grade-label" id="catalog-grade"><option value="">全部品級</option><option>仙品</option><option>華品</option><option>珍品</option><option>普通</option><option>凡品</option><option value="ungraded">未分類</option></select><div class="grade-options" role="group" aria-labelledby="catalog-grade-label" hidden></div></div>
     </div>

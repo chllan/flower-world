@@ -43,6 +43,19 @@ function selectOptions(select, options) {
   if (options.includes(current)) select.value = current;
 }
 const friendFilterSearch = $('friend-filter-search');
+const friendFlowerSearch = $('friend-check-flower-search');
+let friendCheckOwner = '';
+
+function resetFriendFlowerCheck() {
+  friendFlowerSearch.value = '';
+}
+
+function setFriendCheckOwner(name) {
+  if (name === friendCheckOwner) return;
+  friendCheckOwner = name;
+  resetFriendFlowerCheck();
+}
+
 
 function refreshFriendFilter() {
   const query = key(friendFilterSearch.value);
@@ -77,6 +90,7 @@ function refreshFriendFilter() {
 function chooseFriendFilter(name) {
   catalogQueryMode = 'friend';
   const selected = friends.includes(name) ? name : '';
+  setFriendCheckOwner(selected);
   friendFilterSearch.value = selected;
   selectOptions(filter, friends);
   filter.value = selected;
@@ -195,7 +209,9 @@ let renderCatalogCards;
 function render() {
   const friendMode = catalogQueryMode === 'friend';
   const selected = friendMode ? filter.value : '';
-  const term = friendMode ? '' : key(search.value);
+  if (friendMode) setFriendCheckOwner(selected);
+  const term = friendMode ? (selected ? key(friendFlowerSearch.value) : '') : key(search.value);
+  $('friend-flower-check-controls').hidden = !selected;
   $('catalog-results').hidden = friendMode && !selected;
   document.querySelector('#catalog .grade-filter').hidden = friendMode && !selected;
   if (friendMode && !selected) {
@@ -725,6 +741,7 @@ for (const button of document.querySelectorAll('[data-clear-search]')) {
   };
 }
 search.oninput = filter.onchange = $('layout').onchange = $('catalog-grade').onchange = updateFilter;
+friendFlowerSearch.oninput = updateFilter;
 friendFilterSearch.oninput = () => {
   // If the user starts another friend search, remove the previous selection immediately.
   if (key(friendFilterSearch.value) !== key(filter.value)) filter.value = '';
