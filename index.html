@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=smooth-search-3"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=docked-search-4"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=stock-copy-2"></script>
@@ -143,7 +143,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=smooth-search-3">
+<link rel="stylesheet" href="./garden-theme.css?v=docked-search-4">
 </head>
 <body>
 <header class="top">
@@ -186,6 +186,7 @@ body[data-active-view="stock"] .intro{display:none}
   <p id="connection" role="status">正在載入花冊…</p>
   <section id="catalog" class="page" data-query-mode="flower" data-friend-selected="false" hidden>
     <div class="catalog-topline"><h2 id="query-heading">搜花名</h2><span id="query-caption">查看擁有者</span></div>
+    <div id="catalog-tools-slot">
     <div class="tools" id="catalog-tools">
       <p id="catalog-current-friend" class="catalog-current-friend" hidden></p>
       <div class="flower-search">
@@ -211,6 +212,7 @@ body[data-active-view="stock"] .intro{display:none}
         </div>
       </div>
       <div class="grade-filter"><span id="catalog-grade-label" class="visually-hidden">品級</span><select aria-labelledby="catalog-grade-label" id="catalog-grade"><option value="">全部品級</option><option>仙品</option><option>華品</option><option>珍品</option><option>普通</option><option>凡品</option><option value="ungraded">未分類</option></select><div class="grade-options" role="group" aria-labelledby="catalog-grade-label" hidden></div></div>
+    </div>
     </div>
     <p id="friend-filter-status" role="status"></p>
     <div id="friend-results" aria-label="好友搜尋結果" class="friend-results" hidden></div>

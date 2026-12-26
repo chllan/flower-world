@@ -1502,3 +1502,69 @@ const initialSharedLoad = (async () => {
 })();
 setInterval(() => { if (!document.hidden) refreshShared(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshShared(); });
+
+// Measure the docking threshold only when layout changes. During normal
+// scrolling, merely compare scrollY against the cached threshold; position and
+// dimensions are never rewritten on each scroll frame.
+(function initCatalogDock() {
+  const catalog = $('catalog');
+  const slot = $('catalog-tools-slot');
+  const tools = $('catalog-tools');
+  if (!catalog || !slot || !tools) return;
+  let docked = false, pinAt = Infinity, height = 0, pending = false;
+
+  function updateDock() {
+    const next = !catalog.hidden && window.scrollY >= pinAt;
+    if (next === docked) return;
+    if (next) {
+      slot.style.height = height + 'px';
+      tools.classList.add('is-docked');
+    } else {
+      tools.classList.remove('is-docked');
+      slot.style.height = '';
+    }
+    docked = next;
+  }
+  function measure() {
+    if (catalog.hidden || !slot.getClientRects().length) {
+      pinAt = Infinity;
+      updateDock();
+      return;
+    }
+    const rect = slot.getBoundingClientRect();
+    const inset = parseFloat(getComputedStyle(slot).getPropertyValue('--catalog-top-inset')) || 0;
+    pinAt = rect.top + window.scrollY - inset;
+    height = tools.getBoundingClientRect().height;
+    if (docked && slot.style.height !== height + 'px') slot.style.height = height + 'px';
+    updateDock();
+  }
+  function scheduleMeasure() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      measure();
+    });
+  }
+  window.addEventListener('scroll', updateDock, {passive:true});
+  window.addEventListener('resize', scheduleMeasure, {passive:true});
+  window.addEventListener('load', scheduleMeasure, {once:true});
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleMeasure, {passive:true});
+  for (const event of ['flower-collection-updated', 'flower-catalog-updated', 'flower-query-mode-updated']) {
+    document.addEventListener(event, scheduleMeasure);
+  }
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(scheduleMeasure);
+    observer.observe(tools);
+    observer.observe(slot);
+    const main = catalog.closest('main');
+    if (main) observer.observe(main);
+  }
+  // Also reconcile after asynchronous viewport intersection changes, including
+  // fast touch scrolling that skips the toolbar's initial position.
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver(scheduleMeasure).observe(slot);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleMeasure);
+  scheduleMeasure();
+})();

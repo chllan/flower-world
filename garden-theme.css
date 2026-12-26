@@ -512,17 +512,27 @@ button, input, select, textarea {
 /* Keep the friend search and its flower filter visually consistent. */
 #catalog .friend-flower-check-controls{min-width:0;grid-column:1/-1}
 
-/* Let the browser pin the entire search group without scroll-event layout writes.
-   The catalog itself includes the bottom navigation clearance, so its sticky
-   child stays pinned through the final row of results. */
+/* Dock the toolbar once at its threshold. Its spacer stays in document flow;
+   the fixed toolbar is independent of the catalog's scrolling boundary. */
 body[data-active-view="catalog"]{padding-bottom:0}
 #catalog{padding-bottom:calc(102px + env(safe-area-inset-bottom,0px))}
+#catalog-tools-slot{
+  min-width:0;margin:-2px 0 10px;
+  --catalog-top-inset:env(safe-area-inset-top,0px);
+}
 #catalog .tools{
-  position:-webkit-sticky;position:sticky;
-  top:env(safe-area-inset-top,0px);z-index:19;
-  background:#f7f3e9;gap:7px;padding:9px 0 10px;margin:-2px 0 10px;
+  position:relative;
+  background:#f7f3e9;gap:7px;padding:9px 0 10px;margin:0;
   border-bottom:1px solid #e2dfd1;
   transition:none;
+}
+#catalog .tools.is-docked{
+  position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;
+  width:min(calc(100% - 32px),1000px);box-sizing:border-box;
+  margin:0 auto;z-index:19;max-width:none;
+}
+@media(max-width:620px){
+  #catalog .tools.is-docked{width:calc(100% - 28px)}
 }
 #catalog .catalog-current-friend{
   margin:0;padding:0 4px;grid-column:1/-1;
