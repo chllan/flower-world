@@ -1221,6 +1221,27 @@ function applyFriendEdit(records, replacedFriends, {friend, newName, flower}) {
 }
 let sharedRevision = 0;
 let sharedWriting = false;
+// Confirmed direct additions remain visible while GitHub's public raw copy catches up.
+// Never store these in localStorage: an administrator can still remove them normally.
+const awaitingPublicRecords = new Map();
+function applyConfirmedPublicRecords(records) {
+  if(!Array.isArray(records)||records.some(row=>typeof row?.friend!=='string'||!row.friend.trim()||typeof row.flower!=='string'||!row.flower.trim()))throw Error('更新結果格式異常。');
+  const until=Date.now()+5*60*1000;
+  for(const row of records)awaitingPublicRecords.set(JSON.stringify([exact(row.friend),exact(row.flower)]),{row,until});
+  sharedRevision++;
+  sharedData={...sharedData,records:combinedRecords(sharedData.records,records)};
+  load();
+}
+function reconcilePublicRecords(data) {
+  if(!awaitingPublicRecords.size)return data;
+  const remoteKeys=new Set(effectiveRecords(data,[]).map(row=>JSON.stringify([row.friend,row.flower])));
+  const missing=[];
+  for(const [id,entry] of awaitingPublicRecords){
+    if(remoteKeys.has(id)||Date.now()>=entry.until)awaitingPublicRecords.delete(id);
+    else missing.push(entry.row);
+  }
+  return missing.length?{...data,records:combinedRecords(data.records,missing)}:data;
+}
 
 function combinedRecords(...sources) {
   const records = new Map();
@@ -1286,8 +1307,9 @@ async function refreshShared() {
       return;
     }
     if (!response.ok) throw new Error();
-    const data = parseShared(await response.json());
+    const snapshot = parseShared(await response.json());
     if (revision !== sharedRevision || sharedWriting) return;
+    const data = reconcilePublicRecords(snapshot);
     if (serializeShared(data) !== serializeShared(sharedData)) {
       sharedData = data;
       load();
@@ -1457,6 +1479,7 @@ async function publishRecords(extra = [], edit) {
       });
       if (response.ok) {
         sharedRevision++;
+        awaitingPublicRecords.clear();
         sharedData = data;
         $('shared-status').textContent = '已發布共用花冊。';
         return;

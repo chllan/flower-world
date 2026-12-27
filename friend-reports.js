@@ -48,12 +48,12 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPending(true);});
   window.addEventListener('focus',()=>refreshPending());
   setInterval(()=>{if(!document.hidden)refreshPending();},60000);
-  async function request(path, body, key=''){
-    if(!base)throw Error('回報服務尚未設定，請聯絡管理員。');
-    const response=await fetch(endpoint+path,{method:'POST',headers:{'Content-Type':'application/json',...(key?{'X-Report-Admin-Key':key}:{})},
-      body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
-    let data;try{data=await response.json();}catch{throw Error('回報服務尚未回應，請稍後重試。');}
-    if(!response.ok)throw Error(data.error||'回報服務暫時無法使用。');
+  async function request(path, body, key='', target=endpoint){
+    if(!base)throw Error(target===endpoint?'回報服務尚未設定，請聯絡管理員。':'花冊更新服務尚未設定，請聯絡管理員。');
+    const response=await fetch(target+path,{method:'POST',headers:{'Content-Type':'application/json',...(key?{'X-Report-Admin-Key':key}:{})},
+      body:JSON.stringify(body),signal:AbortSignal.timeout(target===endpoint?20000:75000)});
+    let data;try{data=await response.json();}catch{throw Error(target===endpoint?'回報服務尚未回應，請稍後重試。':'花冊更新服務尚未回應，請稍後重試。');}
+    if(!response.ok)throw Error(data.error||(target===endpoint?'回報服務暫時無法使用。':'花冊更新服務暫時無法使用。'));
     return data;
   }
   const picker=createAccountPicker('report-account',()=>refreshSelection());
@@ -82,7 +82,7 @@
       }));
     }
     $('report-quick').hidden=!allCount;
-    $('report-quick-status').textContent=!allCount?'':!valid?'選好遊戲帳號即可勾選。':!shown?'已選帳號皆擁有這些近期花種。':'點選花名即可加入回報。';
+    $('report-quick-status').textContent=!allCount?'':!valid?'選好遊戲帳號即可勾選。':!shown?'已選帳號皆擁有這些近期花種。':'點選花名即可加入更新。';
   }
   function refreshSelection() {
     const accounts=picker.names(),valid=Boolean(accounts.length);
@@ -108,7 +108,7 @@
     }
     if(!selected.size)$('report-selected').append(make('p','尚未選擇花種。','friend-update-help'));
     submit.disabled=!base||!valid||!selected.size||submitting;
-    submit.textContent=accounts.length>1?'送出 '+accounts.length+' 個帳號的回報':'送出回報';
+    submit.textContent=accounts.length>1?'確認更新 '+accounts.length+' 個帳號':'確認更新';
     search.disabled=!valid||submitting;
     $('report-search-clear').disabled=!search.value||submitting;
   }
@@ -119,27 +119,27 @@
     refreshSelection();
     if(!search.disabled)search.focus();
   };
-  $('report-open').onclick=()=>{show('report');picker.render();refreshSelection();if(!base)status.textContent='回報服務尚未設定。';window.scrollTo({top:0,behavior:'smooth'});};
+  $('report-open').onclick=()=>{show('report');picker.render();refreshSelection();if(!base)status.textContent='花冊更新服務尚未設定。';window.scrollTo({top:0,behavior:'smooth'});};
   submit.onclick=async()=>{
     if(submit.disabled)return;
-    const accounts=picker.names(),names=[...selected];let done=0,pending=0,owned=0;
-    submitting=true;picker.setDisabled(true);refreshSelection();status.textContent='正在送出回報…';
-    // The existing backend continues to accept one account per request.
-    // Keep unsent accounts and selected flowers if a later request fails.
-    try{
-      for(const friend of accounts){
-        const result=await request('',{version:1,friend,flowers:names});
-        if(!Number.isInteger(result.pending)||!Number.isInteger(result.owned))throw Error('無法確認回報結果，請稍後重試。');
-        pending+=result.pending;owned+=result.owned;done++;
-        picker.remove(friend);
-        status.textContent='已完成 '+done+' / '+accounts.length+' 個帳號…';
-      }
-      status.textContent='已送出 '+done+' 個帳號，'+pending+' 筆待審核'+(owned?'、'+owned+' 筆已擁有':'')+'。';
-      selected.clear();search.value='';
-    }catch(error){
-      status.textContent=(done?'已送出 '+done+' 個帳號，未送出的帳號已保留。 ':'')+(error.message||'回報失敗，請稍後再試。');
+    const accounts=picker.names(),names=[...selected];
+    if(accounts.length>10||accounts.length*names.length>120){
+      status.textContent='每次最多 10 個帳號、120 筆新增組合，請分次更新。';return;
     }
-    finally{submitting=false;picker.setDisabled(false);refreshSelection();refreshPending(true);}
+    submitting=true;picker.setDisabled(true);refreshSelection();status.textContent='正在更新花冊…';
+    try{
+      const result=await request('',{version:1,accounts,flowers:names},'',base+'/updates');
+      if(result.version!==1||!Number.isSafeInteger(result.added)||result.added<0||
+         !Number.isSafeInteger(result.owned)||result.owned<0||!Array.isArray(result.records)||
+         result.records.length!==result.added+result.owned)throw Error('無法確認更新結果，請稍後重試。');
+      applyConfirmedPublicRecords(result.records);
+      selected.clear();search.value='';
+      for(const account of accounts)picker.remove(account);
+      status.textContent='已更新 '+accounts.length+' 個帳號，新增 '+result.added+' 筆花種'+(result.owned?'、'+result.owned+' 筆原本已擁有':'')+'。';
+    }catch(error){
+      status.textContent=(error.message||'更新失敗，請稍後再試。')+' 已選帳號與花種會保留。';
+    }
+    finally{submitting=false;picker.setDisabled(false);refreshSelection();}
   };
   const queueStatus=$('report-queue-status');
   const keyInput=$('report-admin-key'), keyText=$('report-key-text'), keyShortcut=$('report-key-shortcut'), shortcutLabel=$('report-shortcut-label');
@@ -226,8 +226,8 @@
   });
   $('copy-report-link').onclick=async()=>{
     const url=new URL(location.href);url.searchParams.set('report','1');url.hash='';
-    try{await navigator.clipboard.writeText(url.href);queueStatus.textContent='已複製好友回報連結。';}
-    catch{queueStatus.textContent='好友回報網址：'+url.href;}
+    try{await navigator.clipboard.writeText(url.href);queueStatus.textContent='已複製好友更新連結。';}
+    catch{queueStatus.textContent='好友更新網址：'+url.href;}
   };
   picker.render();refreshSelection();renderQueue();refreshPending(true);
   if(new URLSearchParams(location.search).get('report')==='1')$('report-open').click();
