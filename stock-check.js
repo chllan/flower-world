@@ -119,8 +119,8 @@
         ? '儲存後會加入待上傳修正，可分享辨識結果給其他使用者。'
         : '這裡只編輯本次比對的結果。';
     if (!editor.open) editor.showModal();
-    editName.focus({preventScroll:true});
-    editName.select();
+    // Focus the non-input heading so opening the editor does not summon iOS's keyboard.
+    $('stock-edit-title').focus({preventScroll:true});
   }
 
   editName.addEventListener('input', () => editName.setCustomValidity(''));

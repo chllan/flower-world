@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=update-history-7"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
-<script defer src="./stock-check.js?v=stock-copy-2"></script>
+<script defer src="./stock-check.js?v=stock-edit-keyboard-3"></script>
 <script defer src="./garden-ui.js?v=friend-overview-5"></script>
 <script defer src="./friend-reports.js?v=update-history-7"></script>
 <script defer src="./recent-history.js?v=update-history-7"></script>
@@ -477,7 +477,7 @@ body[data-active-view="stock"] .intro{display:none}
     <select id="stock-friend" disabled><option value="">選擇一位好友</option></select>
   </label>
   <dialog id="stock-edit-dialog" aria-labelledby="stock-edit-title">
-  <h3 id="stock-edit-title">編輯比對花名</h3>
+  <h3 id="stock-edit-title" tabindex="-1" autofocus>編輯比對花名</h3>
   <img id="stock-edit-image" alt="倉庫花朵小圖" hidden>
   <form id="stock-edit-form">
     <label>相似的花 <select id="stock-edit-candidates"></select></label>
