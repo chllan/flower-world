@@ -578,3 +578,28 @@ body[data-active-view="catalog"]{padding-bottom:0}
 .report-search-line #report-search{min-width:0;margin:0}
 .report-search-line #report-search-clear{min-height:44px;white-space:nowrap;padding:8px 13px;color:#526a4b;border-color:#d3ddcb}
 @media(max-width:380px){#catalog #friend-results{gap:6px}#catalog .friend-result{padding:9px 3px}#catalog .friend-result-name{font-size:.84rem}}
+
+/* Recent collection additions; use the same palette and typography as the flower book. */
+body[data-active-view="history"] .intro{display:none}
+#history-page{max-width:760px;margin:17px auto 0;min-width:0}
+.history-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.history-title-row .friend-update-title{margin:0;line-height:1.4}
+#history-refresh{min-height:39px;padding:6px 11px;white-space:nowrap;font-size:.79rem;color:#64765a;border-color:#d8ddcb;background:#fffdf7}
+.history-filter{background:#fffdf7;border:1px solid #e0dfd1;border-radius:16px;padding:11px;box-shadow:0 4px 16px #756f5209}
+.history-searches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.history-searches input{box-sizing:border-box;width:100%;min-width:0;min-height:43px;margin:0;padding:9px 10px;border-radius:12px;font-size:1rem}
+.history-ranges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
+.history-ranges button{min-height:38px;padding:6px 3px;border-radius:11px;font-size:.82rem;color:#61745b;border-color:#e0e2d4;background:#f8f8ef;white-space:nowrap}
+.history-ranges button[aria-pressed=true]{color:#fffdfa;background:#617c59;border-color:#617c59;font-weight:700}
+#history-status{margin:12px 3px 8px;color:#75816d;font-size:.83rem}
+.history-day{margin:18px 0}
+.history-day-title{font-family:var(--serif);font-weight:700;font-size:1.07rem;color:#4b644b;padding:1px 4px;margin:0 0 8px}
+.history-entry{background:#fffefa;border:1px solid #e4e3d6;border-radius:15px;padding:13px;margin:0 0 8px;box-shadow:0 3px 12px #716b4907}
+.history-entry-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.history-entry-name{color:#3d593e;font-size:1.04rem;overflow-wrap:anywhere;min-width:0}
+.history-entry-time{color:#89907e;font-size:.82rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.history-entry-detail{color:#798471;font-size:.79rem;margin:2px 0 9px}
+.history-flower-list{display:flex;flex-wrap:wrap;gap:6px}
+.history-flower{font-size:.88rem;background:#f0f3e8;color:#53664e;border:1px solid #e3e8d9;border-radius:10px;padding:4px 9px;overflow-wrap:anywhere}
+#history-more{display:block;margin:10px auto 20px;min-height:44px;padding:8px 24px;border-radius:18px}
+#history-more[hidden]{display:none!important}

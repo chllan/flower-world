@@ -14,12 +14,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=direct-update-6"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=update-history-7"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=stock-copy-2"></script>
 <script defer src="./garden-ui.js?v=friend-overview-5"></script>
-<script defer src="./friend-reports.js?v=direct-update-6"></script>
+<script defer src="./friend-reports.js?v=update-history-7"></script>
+<script defer src="./recent-history.js?v=update-history-7"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
 .flower-card-button img{width:42px;height:42px;object-fit:cover}
@@ -143,7 +144,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=friend-overview-5">
+<link rel="stylesheet" href="./garden-theme.css?v=update-history-7">
 </head>
 <body>
 <header class="top">
@@ -176,7 +177,7 @@ body[data-active-view="stock"] .intro{display:none}
   </section>
   <div class="flower-toolbar" id="garden-tools" hidden>
     <nav aria-label="花冊功能">
-      <button type="button" data-view="catalog" aria-current="page">花種收藏</button>
+      <button type="button" data-view="history">近期更新紀錄</button>
       <button type="button" id="export-backup"><span class="toolbar-full-label">匯出好友備份</span><span class="toolbar-short-label">匯出備份</span></button>
       <button id="admin-open" type="button" aria-haspopup="dialog">管理員登入</button>
     </nav>
@@ -354,6 +355,25 @@ body[data-active-view="stock"] .intro{display:none}
         <p id="friend-management-status" role="status"></p>
       </details>
 <button id="create-empty-friend" type="button">新增好友</button><p id="create-friend-status" role="status"></p></details>
+  </section>
+  <section id="history-page" class="page" hidden aria-labelledby="history-title">
+    <div class="history-title-row"><h2 id="history-title" class="friend-update-title">近期更新紀錄</h2><button type="button" id="history-refresh">重新整理</button></div>
+    <div class="history-filter">
+      <div class="history-searches">
+        <label class="visually-hidden" for="history-friend-search">搜尋好友</label>
+        <input id="history-friend-search" type="search" placeholder="搜尋好友…" autocomplete="off">
+        <label class="visually-hidden" for="history-flower-search">搜尋花名</label>
+        <input id="history-flower-search" type="search" placeholder="搜尋花名…" autocomplete="off">
+      </div>
+      <div class="history-ranges" role="group" aria-label="日期篩選">
+        <button type="button" data-history-range="1" aria-pressed="false">今天</button>
+        <button type="button" data-history-range="7" aria-pressed="true">近 7 天</button>
+        <button type="button" data-history-range="30" aria-pressed="false">近 30 天</button>
+      </div>
+    </div>
+    <p id="history-status" role="status" aria-live="polite"></p>
+    <div id="history-results"></div>
+    <button type="button" id="history-more" hidden>顯示更多</button>
   </section>
   <section id="report-page" class="page" hidden>
     <h2 class="friend-update-title">更新花冊</h2>

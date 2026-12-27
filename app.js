@@ -191,6 +191,7 @@ function show(next) {
   $('editor').hidden = view !== 'editor';
   $('stock-dialog').hidden = view !== 'stock';
   $('report-page').hidden = view !== 'report';
+  $('history-page').hidden = view !== 'history';
   $('report-open').setAttribute('aria-pressed', String(view === 'report'));
   $('stock-open').setAttribute('aria-pressed', String(view === 'stock'));
   document.body.dataset.activeView = view;
@@ -1171,7 +1172,7 @@ $('admin-logout').onclick = () => {
 };
 
 const sharedApi = FLOWER_API + '/contents/flower-shared-data.json';
-const emptyShared = () => ({version:1, records:[], replacedFriends:[], flowerRenames:new Map(), flowerGrades:new Map(), stockCorrections:[], flowerAddedOrder:[], reportFeaturedFlowers:null});
+const emptyShared = () => ({version:1, records:[], replacedFriends:[], flowerRenames:new Map(), flowerGrades:new Map(), stockCorrections:[], flowerAddedOrder:[], reportFeaturedFlowers:null, updateHistory:[]});
 let sharedData = emptyShared();
 const seedRecords = [
   ...seed.friends.map(friend => ({friend, flower:''})),
@@ -1224,23 +1225,63 @@ let sharedWriting = false;
 // Confirmed direct additions remain visible while GitHub's public raw copy catches up.
 // Never store these in localStorage: an administrator can still remove them normally.
 const awaitingPublicRecords = new Map();
-function applyConfirmedPublicRecords(records) {
+const awaitingUpdateHistory = new Map();
+function normalizeUpdateHistory(value,now=Date.now()) {
+  if(!Array.isArray(value))return [];
+  const unique=new Map();
+  for(const item of value){
+    if(!item||typeof item.id!=='string'||!item.id||item.id.length>100||
+       !Number.isSafeInteger(item.at)||item.at<now-31*86400000||item.at>now+86400000||
+       typeof item.friend!=='string'||!item.friend.trim()||item.friend.length>80||
+       !Array.isArray(item.flowers)||!item.flowers.length||item.flowers.length>1000||
+       item.flowers.some(name=>typeof name!=='string'||!name.trim()||name.length>80))continue;
+    unique.set(item.id,{id:item.id,at:item.at,friend:exact(item.friend),flowers:[...new Set(item.flowers.map(exact))],source:item.source==='admin'?'admin':'direct'});
+  }
+  return [...unique.values()].sort((a,b)=>b.at-a.at).slice(0,3000);
+}
+function makeAdminUpdateHistory(before,after) {
+  const held=new Set(effectiveRecords(before,[]).map(row=>JSON.stringify([row.friend,row.flower])));
+  const byFriend=new Map();
+  for(const row of effectiveRecords(after,[])){
+    if(!row.flower||held.has(JSON.stringify([row.friend,row.flower])))continue;
+    if(!byFriend.has(row.friend))byFriend.set(row.friend,[]);
+    byFriend.get(row.friend).push(row.flower);
+  }
+  const now=Date.now();
+  return [...byFriend].map(([friend,flowers])=>({id:crypto.randomUUID(),at:now,friend,flowers:[...new Set(flowers)],source:'admin'}));
+}
+function applyConfirmedPublicRecords(records,history=[]) {
   if(!Array.isArray(records)||records.some(row=>typeof row?.friend!=='string'||!row.friend.trim()||typeof row.flower!=='string'||!row.flower.trim()))throw Error('更新結果格式異常。');
   const until=Date.now()+5*60*1000;
   for(const row of records)awaitingPublicRecords.set(JSON.stringify([exact(row.friend),exact(row.flower)]),{row,until});
+  const entries=normalizeUpdateHistory(history);
+  for(const row of entries)awaitingUpdateHistory.set(row.id,{row,until});
   sharedRevision++;
-  sharedData={...sharedData,records:combinedRecords(sharedData.records,records)};
+  sharedData={...sharedData,records:combinedRecords(sharedData.records,records),
+    updateHistory:normalizeUpdateHistory([...(sharedData.updateHistory||[]),...entries])};
   load();
 }
 function reconcilePublicRecords(data) {
-  if(!awaitingPublicRecords.size)return data;
-  const remoteKeys=new Set(effectiveRecords(data,[]).map(row=>JSON.stringify([row.friend,row.flower])));
-  const missing=[];
-  for(const [id,entry] of awaitingPublicRecords){
-    if(remoteKeys.has(id)||Date.now()>=entry.until)awaitingPublicRecords.delete(id);
-    else missing.push(entry.row);
+  let merged=data;
+  if(awaitingPublicRecords.size){
+    const remoteKeys=new Set(effectiveRecords(data,[]).map(row=>JSON.stringify([row.friend,row.flower])));
+    const missing=[];
+    for(const [id,entry] of awaitingPublicRecords){
+      if(remoteKeys.has(id)||Date.now()>=entry.until)awaitingPublicRecords.delete(id);
+      else missing.push(entry.row);
+    }
+    if(missing.length)merged={...merged,records:combinedRecords(data.records,missing)};
   }
-  return missing.length?{...data,records:combinedRecords(data.records,missing)}:data;
+  if(awaitingUpdateHistory.size){
+    const remoteIds=new Set((data.updateHistory||[]).map(row=>row.id));
+    const missing=[];
+    for(const [id,entry] of awaitingUpdateHistory){
+      if(remoteIds.has(id)||Date.now()>=entry.until)awaitingUpdateHistory.delete(id);
+      else missing.push(entry.row);
+    }
+    if(missing.length)merged={...merged,updateHistory:normalizeUpdateHistory([...(data.updateHistory||[]),...missing])};
+  }
+  return merged;
 }
 
 function combinedRecords(...sources) {
@@ -1292,7 +1333,7 @@ function parseShared(data) {
   const safeNames=(value,max)=>Array.isArray(value)?[...new Set(value.filter(name=>typeof name==='string'&&name.trim()&&name.length<=80).map(exact))].slice(0,max):[];
   const flowerAddedOrder=safeNames(data.flowerAddedOrder,10000);
   const reportFeaturedFlowers=Array.isArray(data.reportFeaturedFlowers)?safeNames(data.reportFeaturedFlowers,60):null;
-  return {version:1, records:data.records, replacedFriends:replacedFriends.map(exact), flowerRenames, flowerGrades, stockCorrections, flowerAddedOrder, reportFeaturedFlowers};
+  return {version:1, records:data.records, replacedFriends:replacedFriends.map(exact), flowerRenames, flowerGrades, stockCorrections, flowerAddedOrder, reportFeaturedFlowers, updateHistory:normalizeUpdateHistory(data.updateHistory)};
 }
 
 async function refreshShared() {
@@ -1439,7 +1480,16 @@ async function publishRecords(extra = [], edit) {
       if (current.ok) {
         const file = await current.json();
         sha = file.sha;
-        const binary = atob(file.content);
+        let content=file.content;
+        if(typeof content!=='string'||!content){
+          if(!/^[a-f0-9]{40}$/i.test(sha||''))throw Error('無法讀取共用花冊內容。');
+          const blob=await fetch(FLOWER_API+'/git/blobs/'+sha,{headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
+          if(!blob.ok)throw Error('無法讀取共用花冊內容。');
+          const body=await blob.json();
+          content=body.content;
+          if(typeof content!=='string'||body.encoding!=='base64')throw Error('共用花冊內容格式有誤。');
+        }
+        const binary = atob(content.replace(/\s/g,''));
         remote = parseShared(JSON.parse(new TextDecoder().decode(Uint8Array.from(binary,c => c.charCodeAt(0)))));
       } else if (current.status !== 404) {
         throw new Error('無法讀取 GitHub 資料，請確認權杖和 repo 權限。');
@@ -1467,9 +1517,11 @@ async function publishRecords(extra = [], edit) {
       const normalizedFeatured=reportFeaturedFlowers===null?null:
         [...new Set(reportFeaturedFlowers.map(name=>flowerAlias(name,flowerRenames)))];
       const data = {version:1, records, replacedFriends:[...replacedFriends], flowerRenames, flowerGrades, stockCorrections,
-        flowerAddedOrder:catalogAddedOrder(remote),reportFeaturedFlowers:normalizedFeatured};
+        flowerAddedOrder:catalogAddedOrder(remote),reportFeaturedFlowers:normalizedFeatured,updateHistory:remote.updateHistory||[]};
       if (edit?.oldName) data.records = effectiveRecords(data, []);
       data.flowerAddedOrder=catalogAddedOrder(data);
+      const additions=metadataOnly||edit?.oldName||edit?.friend?[]:makeAdminUpdateHistory(remote,data);
+      data.updateHistory=normalizeUpdateHistory([...additions,...data.updateHistory]);
       const response = await fetch(sharedApi, {
         method:'PUT',
         headers:{...headers,'Content-Type':'application/json'},
@@ -1480,6 +1532,7 @@ async function publishRecords(extra = [], edit) {
       if (response.ok) {
         sharedRevision++;
         awaitingPublicRecords.clear();
+        awaitingUpdateHistory.clear();
         sharedData = data;
         $('shared-status').textContent = '已發布共用花冊。';
         return;

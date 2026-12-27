@@ -132,7 +132,7 @@
       if(result.version!==1||!Number.isSafeInteger(result.added)||result.added<0||
          !Number.isSafeInteger(result.owned)||result.owned<0||!Array.isArray(result.records)||
          result.records.length!==result.added+result.owned)throw Error('無法確認更新結果，請稍後重試。');
-      applyConfirmedPublicRecords(result.records);
+      applyConfirmedPublicRecords(result.records,result.history||[]);
       selected.clear();search.value='';
       for(const account of accounts)picker.remove(account);
       status.textContent='已更新 '+accounts.length+' 個帳號，新增 '+result.added+' 筆花種'+(result.owned?'、'+result.owned+' 筆原本已擁有':'')+'。';
