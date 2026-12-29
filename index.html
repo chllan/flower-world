@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=update-history-7"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=activity-recall-8"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
 <script defer src="./stock-check.js?v=stock-edit-keyboard-3"></script>
@@ -270,13 +270,13 @@ body[data-active-view="stock"] .intro{display:none}
       <button id="batch-remember-alias" class="review-text-button" type="button" hidden>記住簡稱</button>
     </form>
     <details id="report-featured-panel" class="friend-update-card">
-      <summary>近期召回花種設定 <span id="report-recall-saved-count"></span></summary>
-      <p class="friend-update-help">勾選當期召回的花，儲存後會出現在好友更新頁最前面。新加入花冊的花種會自動出現，不必另外勾選。</p>
-      <label>搜尋召回花種<input id="report-recall-search" type="search" placeholder="輸入部分花名…" autocomplete="off"></label>
+      <summary>近期活動/召回花種設定 <span id="report-recall-saved-count"></span></summary>
+      <p class="friend-update-help">勾選近期活動或召回的花，儲存後會出現在好友更新頁最前面。新加入花冊的花種會自動出現，不必另外勾選。</p>
+      <label>搜尋活動/召回花種<input id="report-recall-search" type="search" placeholder="輸入部分花名…" autocomplete="off"></label>
       <div id="report-recall-results" class="report-recall-results"></div>
-      <div class="account-picked-title"><strong>已選召回 <span id="report-recall-count">0</span></strong><button type="button" id="report-recall-clear" hidden>清空</button></div>
+      <div class="account-picked-title"><strong>已選活動/召回 <span id="report-recall-count">0</span></strong><button type="button" id="report-recall-clear" hidden>清空</button></div>
       <div id="report-recall-selected" class="report-quick-list report-recall-selected"></div>
-      <button type="button" id="report-featured-save" class="primary" disabled>儲存召回清單</button>
+      <button type="button" id="report-featured-save" class="primary" disabled>儲存活動/召回清單</button>
       <p id="report-featured-status" role="status"></p>
     </details>
     <details id="account-alias-panel" class="friend-update-card account-alias-panel">
@@ -390,7 +390,7 @@ body[data-active-view="stock"] .intro{display:none}
         <h3>近期花花</h3>
         <p class="friend-update-help" id="report-quick-status"></p>
         <div id="report-quick-featured" class="report-quick-group" hidden>
-          <h4>近期召回</h4>
+          <h4>近期活動/召回</h4>
           <div id="report-quick-featured-list" class="report-quick-list"></div>
         </div>
         <div id="report-quick-new" class="report-quick-group" hidden>

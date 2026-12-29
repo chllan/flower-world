@@ -1401,7 +1401,7 @@ function renderRecallPicker(){
     return Number(y===term)-Number(x===term)||Number(y.startsWith(term))-Number(x.startsWith(term))||byName(a,b);
   }):[];
   results.replaceChildren();
-  if(!term)results.append(make('small','輸入關鍵字搜尋花冊中的舊花。','friend-update-help'));
+  if(!term)results.append(make('small','輸入關鍵字搜尋花冊中的花種。','friend-update-help'));
   else if(!choices.length)results.append(make('small','找不到符合的花種。','friend-update-help'));
   for(const name of choices){
     const chosen=recallSelection.has(name);
@@ -1412,10 +1412,10 @@ function renderRecallPicker(){
   }
   selectedBox.replaceChildren(...[...recallSelection].map(name=>{
     const button=make('button',name+' ×','report-recall-chip');button.type='button';button.disabled=recallSaving;
-    button.setAttribute('aria-label','移除召回花種 '+name);
+    button.setAttribute('aria-label','移除活動/召回花種 '+name);
     button.onclick=()=>{if(recallSaving)return;recallSelection.delete(name);recallDirty=true;renderRecallPicker();};return button;
   }));
-  if(!recallSelection.size)selectedBox.append(make('small','尚未勾選召回花種。','friend-update-help'));
+  if(!recallSelection.size)selectedBox.append(make('small','尚未勾選活動/召回花種。','friend-update-help'));
   $('report-recall-count').textContent=String(recallSelection.size);
   $('report-recall-clear').hidden=!recallSelection.size;
   $('report-recall-clear').disabled=recallSaving;
@@ -1444,13 +1444,13 @@ $('report-featured-save').onclick=async()=>{
   if(!adminToken||saving||sharedWriting||recallSaving||!recallDirty)return;
   const status=$('report-featured-status');
   const names=[...new Set([...recallSelection].map(canonical))];
-  if(names.length>60){status.textContent='最多設定 60 朵召回花種。';return;}
+  if(names.length>60){status.textContent='最多設定 60 朵活動/召回花種。';return;}
   const unknown=names.filter(name=>!flowers.has(name));
   if(unknown.length){status.textContent='花冊尚未收錄：'+unknown.join('、')+'。請移除或修正。';return;}
   recallSaving=true;renderRecallPicker();status.textContent='正在發布…';
   try{
     await publishRecords([],{reportFeaturedFlowers:names});
-    recallDirty=false;recallSearch.value='';load();status.textContent='已更新所有好友的召回清單。';
+    recallDirty=false;recallSearch.value='';load();status.textContent='已更新所有好友的活動/召回清單。';
   }catch(error){status.textContent=error.message||'無法儲存，請重試。';}
   finally{recallSaving=false;refreshRecallPicker();}
 };
