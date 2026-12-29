@@ -1464,6 +1464,81 @@ function encodeShared(data) {
   return btoa(binary);
 }
 
+// Restore only history from the verified 2026-12-29 recovery commit.
+// Read and write the latest live JSON, using its current SHA and retaining all
+// other fields byte-for-value. Never roll the collection back to an old file.
+const HISTORY_RECOVERY_REF = '6809173a6f3a1c7ff8c79809ea65dcd2f9e9cee1';
+async function readHistoryRecoveryFile(ref, headers) {
+  const response = await fetch(sharedApi + '?ref=' + encodeURIComponent(ref), {
+    headers, cache:'no-store', signal:AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw Error('無法讀取花冊版本（' + response.status + '），請確認權杖與連線。');
+  const file = await response.json();
+  if (!/^[a-f0-9]{40}$/i.test(file.sha || '')) throw Error('無法確認花冊版本，未進行任何修改。');
+  let content = file.content;
+  if (typeof content !== 'string' || !content || file.encoding !== 'base64') {
+    const blob = await fetch(FLOWER_API + '/git/blobs/' + file.sha, {
+      headers, cache:'no-store', signal:AbortSignal.timeout(15000)
+    });
+    if (!blob.ok) throw Error('無法讀取花冊檔案。');
+    const body = await blob.json();
+    if (typeof body.content !== 'string' || body.encoding !== 'base64') throw Error('共用花冊格式不正確。');
+    content = body.content;
+  }
+  const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content.replace(/\s/g,'')), c => c.charCodeAt(0))));
+  parseShared(data);
+  return {sha:file.sha, data};
+}
+function mergeRecoveredHistory(current, recovered, now=Date.now()) {
+  const existing = normalizeUpdateHistory(current.updateHistory, now);
+  const ids = new Set(existing.map(row=>row.id));
+  const missing = normalizeUpdateHistory(recovered.updateHistory, now).filter(row=>!ids.has(row.id));
+  const history = normalizeUpdateHistory([...existing,...missing],now);
+  const retained = new Set(history.map(row=>row.id));
+  return {data:{...current,updateHistory:history}, added:missing.filter(row=>retained.has(row.id))};
+}
+async function restoreLostHistory() {
+  const token=adminToken;
+  if(!token)throw Error('請先登入管理員。');
+  if(sharedWriting)throw Error('正在發布資料，請稍後再試。');
+  sharedWriting=true;
+  const publishButton=$('publish-shared');
+  publishButton.disabled=true;
+  const headers={Authorization:'Bearer '+token, Accept:'application/vnd.github+json'};
+  try {
+    const recovered=await readHistoryRecoveryFile(HISTORY_RECOVERY_REF,headers);
+    for(let attempt=0;attempt<3;attempt++){
+      if(adminToken!==token)throw Error('已登出，停止恢復。');
+      const current=await readHistoryRecoveryFile('main',headers);
+      const {data,added}=mergeRecoveredHistory(current.data,recovered.data);
+      if(adminToken!==token)throw Error('已登出，停止恢復。');
+      if(added.length){
+        const bytes=new TextEncoder().encode(JSON.stringify(data));
+        let binary='';
+        for(const byte of bytes)binary+=String.fromCharCode(byte);
+        const response=await fetch(sharedApi,{
+          method:'PUT',headers:{...headers,'Content-Type':'application/json'},
+          signal:AbortSignal.timeout(20000),
+          body:JSON.stringify({message:'Restore missing flower update history',branch:'main',sha:current.sha,content:btoa(binary)})
+        });
+        if([409,422].includes(response.status))continue;
+        if(!response.ok)throw Error('GitHub 儲存失敗（'+response.status+'）。請確認 Contents 的 Read and write 權限。');
+      }
+      sharedRevision++;
+      const until=Date.now()+5*60*1000;
+      for(const row of added)awaitingUpdateHistory.set(row.id,{row,until});
+      sharedData=reconcilePublicRecords(parseShared(added.length?data:current.data));
+      $('shared-status').textContent='已載入共用花冊。';
+      load();
+      return added.length;
+    }
+    throw Error('目前有其他人同時更新，請稍後重試；不會覆蓋對方的花冊。');
+  }finally{
+    sharedWriting=false;
+    publishButton.disabled=false;
+  }
+}
+
 async function publishRecords(extra = [], edit) {
   const token = adminToken;
   if (!token) throw new Error('請先使用 GitHub 更新權杖登入。');

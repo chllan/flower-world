@@ -60,6 +60,17 @@
   for(const btn of ranges)btn.onclick=()=>{days=Number(btn.dataset.historyRange);reset();};
   more.onclick=()=>{limit+=40;render();};
   refresh.onclick=refreshHistory;
+  const recover=$('history-recover'),recoveryStatus=$('history-recovery-status');
+  if(recover)recover.onclick=async()=>{
+    if(!adminToken||recover.disabled)return;
+    recover.disabled=true;recoveryStatus.textContent='正在比對並合併舊紀錄…';
+    try{
+      const added=await restoreLostHistory();
+      recoveryStatus.textContent=added?'已恢復 '+added+' 筆更新紀錄，好友花冊維持原狀。':'不需補回紀錄：先前的紀錄已存在，或已超過保留期限。';
+      reset();
+    }catch(error){recoveryStatus.textContent=error.message||'恢復失敗，請稍後重試。';}
+    finally{recover.disabled=false;}
+  };
   const menu=document.querySelector('[data-view="history"]');
   if(menu)menu.onclick=()=>{show('history');window.scrollTo({top:0,behavior:'auto'});refreshHistory();};
   document.addEventListener('flower-collection-updated',render);

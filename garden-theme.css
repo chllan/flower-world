@@ -603,3 +603,5 @@ body[data-active-view="history"] .intro{display:none}
 .history-flower{font-size:.88rem;background:#f0f3e8;color:#53664e;border:1px solid #e3e8d9;border-radius:10px;padding:4px 9px;overflow-wrap:anywhere}
 #history-more{display:block;margin:10px auto 20px;min-height:44px;padding:8px 24px;border-radius:18px}
 #history-more[hidden]{display:none!important}
+
+#history-recovery{margin-top:12px}#history-recovery[hidden]{display:none}#history-recovery-status{margin:6px 0 0;color:#526549;font-size:.85rem}#history-recovery-status:empty{display:none}

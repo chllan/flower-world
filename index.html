@@ -14,13 +14,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=activity-recall-8"></script>
+<link rel="stylesheet" href="./style.css?v=garden-20261225"><script defer src="./repo-config.js?v=1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=history-recovery-9"></script>
 <script defer src="./flower-cards.js?v=flower-world-1"></script>
 <script defer src="./public-corrections-config.js?v=1"></script>
-<script defer src="./stock-check.js?v=stock-edit-keyboard-3"></script>
-<script defer src="./garden-ui.js?v=friend-overview-5"></script>
-<script defer src="./friend-reports.js?v=update-history-7"></script>
-<script defer src="./recent-history.js?v=update-history-7"></script>
+<script defer src="./stock-check.js?v=history-recovery-9"></script>
+<script defer src="./garden-ui.js?v=history-recovery-9"></script>
+<script defer src="./friend-reports.js?v=history-recovery-9"></script>
+<script defer src="./recent-history.js?v=history-recovery-9"></script>
 <style>
 .flower-card-button{display:inline-flex;vertical-align:middle;padding:0;margin:0 8px 0 0;border-radius:8px;overflow:hidden;background:#f1f6ee;line-height:0}
 .flower-card-button img{width:42px;height:42px;object-fit:cover}
@@ -144,7 +144,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=update-history-7">
+<link rel="stylesheet" href="./garden-theme.css?v=history-recovery-9">
 </head>
 <body>
 <header class="top">
@@ -370,6 +370,10 @@ body[data-active-view="stock"] .intro{display:none}
         <button type="button" data-history-range="7" aria-pressed="true">近 7 天</button>
         <button type="button" data-history-range="30" aria-pressed="false">近 30 天</button>
       </div>
+    </div>
+    <div id="history-recovery" data-admin hidden>
+      <button id="history-recover" type="button">恢復遺失的更新紀錄</button>
+      <p id="history-recovery-status" role="status" aria-live="polite"></p>
     </div>
     <p id="history-status" role="status" aria-live="polite"></p>
     <div id="history-results"></div>
